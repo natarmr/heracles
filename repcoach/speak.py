@@ -5,7 +5,8 @@
 * :class:`Pyttsx3Speaker` — offline local TTS (SAPI on Windows, eSpeak on Pi).
 
 The interface is deliberately tiny: the coaching loop only calls ``say(text)``.
-TODO(impl): run ``say()`` on a worker queue so TTS never blocks inference.
+``runtime.CoachingPipeline`` schedules calls on its bounded speech worker, so
+the native blocking audio engine never runs on the video/pose thread.
 """
 
 from __future__ import annotations

@@ -228,3 +228,23 @@ tempo; perf_counter determines latency. A `cancelled` result means a queued cue
 or speech task was superseded without running, not that a running HTTP request
 was forcibly interrupted.
 
+## 2026-11-21T22:45:00Z — Deterministic session and bounded workers verified
+
+`session.py` separates MediaPipe source acquisition timestamps from monotonic
+wall-clock rep tempo. Fast file decoding therefore cannot artificially shorten
+exercise tempo. Frozen pre-descent baselines replace the old behavior that
+allowed aborted descents to contaminate the next rep's depth baseline; the
+existing confirmed-descent-to-ascent tempo definition is retained. Regression
+tests cover both behaviors.
+
+`runtime.py` implements bounded queues for generation and speech. Only queued
+work is cancellable. Active SDK/audio calls cannot safely be interrupted in
+Python; slow workers are daemonized, shutdown is deadline bounded, and terminal
+cancel/error events preserve rep correlation. Generation and speech events are
+separate so an audio cancellation cannot create a duplicate inference record.
+
+**Recovered verification.** Private `.tools/` Python 3.12.10, original baseline
+22 passed. Deterministic session 30 passed, asynchronous pipeline 38 passed.
+The asynchronous tests use bounded fake timing, not actual Cerebras latency.
+No real video, camera frame or audio output has yet been tested.
+
