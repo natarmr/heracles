@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "repcoach"
+version = "0.0.1"
+description = "Real-time workout form coach (hackathon scaffold)"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools.packages.find]
+include = ["repcoach*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
