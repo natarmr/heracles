@@ -17,6 +17,9 @@ __pycache__/
 # Logs (session JSONL may contain user data, never commit)
 logs/
 
+# Downloaded model bundles (large, re-fetchable)
+models/
+
 # Recorded / captured video
 recordings/
 captures/

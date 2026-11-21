@@ -25,9 +25,12 @@ from typing import Any, Iterable, Iterator, Mapping, Sequence
 
 # --- Redaction ---------------------------------------------------------------
 
+# NOTE: keep alternatives specific. A bare `token|auth` matches our own
+# `tokens` / `tokens_per_sec` stat keys and silently destroys measurements.
 _SECRET_KEY_PATTERN = re.compile(
-    r"(api[_-]?key|secret|token|password|passwd|authorization|auth|credential"
-    r"|cookie|session[_-]?key|access[_-]?key)",
+    r"(api[_-]?key|secret|password|passwd|authorization|credential|cookie"
+    r"|access[_-]?key|refresh[_-]?token|auth[_-]?token|bearer[_-]?token"
+    r"|session[_-]?key|private[_-]?key|^token$)",
     re.IGNORECASE,
 )
 _SECRET_VALUE_PATTERNS = (

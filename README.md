@@ -65,6 +65,18 @@ python -m pip install -e .
 Copy-Item .env.example .env   # then edit .env; never commit it
 ```
 
+MediaPipe 1.x (what `pip` currently resolves) needs a local model bundle for the
+pose smoke test. Download it once and point `.env` at it:
+
+```powershell
+New-Item -ItemType Directory -Force -Path models | Out-Null
+Invoke-WebRequest -Uri "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task" -OutFile models\pose_landmarker_lite.task
+# then set REPCOACH_POSE_MODEL_PATH=models\pose_landmarker_lite.task in .env
+```
+
+`models/` is gitignored. MediaPipe 0.10.x works without this step: the code
+detects the installed API at runtime.
+
 If PowerShell blocks the activation script for the first time:
 
 ```powershell
@@ -99,6 +111,7 @@ With the venv activated, from the repo root:
 python scripts/smoke_camera.py                 # live camera, prints FPS; exits cleanly if none
 python scripts/smoke_pose.py                    # MediaPipe on camera or --source file
 python scripts/smoke_pose.py --source clip.mp4  # video-file mode
+python scripts/smoke_pose.py --synthetic --frames 5  # no person / no camera needed
 python scripts/smoke_llm_latency.py             # mock mode, ~10 streams, median + worst
 python scripts/smoke_llm_latency.py --n 20      # more samples
 python scripts/smoke_tts.py                     # exercises null + pyttsx3 speakers

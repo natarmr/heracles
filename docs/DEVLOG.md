@@ -43,3 +43,131 @@ reverse. Revisit if a real fork appears during implementation.
 - First exercise is squats; depth/tempo/drift are derived from knee/hip angles.
 
 **Next:** write PLAN.md and BLOG_NOTES.md, then the config/logging skeleton.
+
+---
+
+## 2026-11-21T20:58:00Z — Scoping decision: which pieces are "stubs"?
+
+**Decision.** `config.py`, `metrics.py`, `angles.py`, `reps.py` and the small
+helpers in `coach.py`/`llm.py`/`speak.py` were implemented for real, while
+`capture`/`pose`/`speak`/`llm` backends remain thin adapters and `main.py` /
+`server.py` are explicit stubs.
+Why: tests need deterministic math, and the smoke scripts need real streaming
+and real logging to produce the numbers this project exists to measure. Writing
+empty function bodies would have made "runnable smoke scripts" impossible.
+Alternative rejected: stub everything and defer all implementation — that would
+have produced no measurements on night one and no regression safety for the
+hysteresis logic.
+Logged as a deviation from the literal "stubs only" instruction because the
+brief also demanded runnable smoke scripts and tests.
+
+## 2026-11-21T21:00:00Z — BUG: redaction destroyed our own metrics
+
+**Symptom.** `scripts/summarize_logs.py` crashed after a successful latency run:
+
+```
+ValueError: could not convert string to float: '[REDACTED]'
+  File "repcoach/metrics.py", line 213, in summarize
+```
+
+**Cause.** `_SECRET_KEY_PATTERN` contained a bare `token` alternative as a
+substring match. It matched our own `tokens` and `tokens_per_sec` stat keys, so
+`redact()` replaced numeric measurements with `"[REDACTED]"` *before* writing
+JSONL. The log file was already corrupt; re-running the smoke test alone did not
+help.
+
+**Fix.** Replaced the broad alternative with specific ones (`auth_token`,
+`refresh_token`, `access_key`, `api_key`, `^token$`, ...) and added the comment
+"a bare token|auth matches our own stat keys" so nobody reintroduces it. Deleted
+`logs/` and regenerated. Added `tests/test_metrics.py` regression test asserting
+`tokens` and `tokens_per_sec` survive redaction while `api_key` does not.
+
+**Lesson for the post:** an over-aggressive safety filter silently ate the exact
+numbers the project is built around. Security code needs tests too.
+
+## 2026-11-21T21:02:00Z — MEASURED: mock LLM latency, 10 streams
+
+Command: `python scripts/smoke_llm_latency.py --n 10` (mock mode, no key, no
+network), Windows, Python 3.12, local machine, venv.
+
+| metric | median | worst | p95 |
+|---|---:|---:|---:|
+| time to first token | 30.50 ms | 58.20 ms | 53.66 ms |
+| total latency | 88.62 ms | 140.23 ms | 138.38 ms |
+| approx tok/s | 111.71 | 64.18 (min is worst) | 119.91 |
+
+Token counts are `ceil(chars/4)` estimates (9-11 tokens/cue), not tokenizer
+output. Two runs had ~20-28 ms extra TTFT and ~50 ms extra total time, suggesting
+scheduler / process jitter rather than a deterministic delay. **Fix applied
+during this step:** the smoke script originally labelled `max` as "worst" for
+tok/s, which is actually the *best* value; it now uses `min` for rate metrics.
+
+These are baseline numbers only. The real endpoint has not been measured — no
+key is configured, and none will be printed.
+
+## 2026-11-21T21:04:00Z — BUG: 1.7-second cold import inside the frame loop
+
+**Symptom.** `smoke_camera.py --synthetic --frames 20` reported mean frame time
+86.34 ms and worst 1709.97 ms for a loop that only allocates a numpy array.
+
+**Cause.** `SyntheticCapture.read()` called `import numpy as np` on every frame;
+the first call paid the entire cold-import cost and was counted as frame latency.
+
+**Fix.** Import numpy once in `__init__` and store it on the instance. Re-measured:
+
+```
+mean frame time : 0.40 ms
+worst frame time: 0.77 ms
+```
+
+Classic benchmark artefact — worth keeping in the blog as "the first number was
+the import, not the camera."
+
+## 2026-11-21T21:06:00Z — PLAN CHANGE / BUG: MediaPipe 1.x removed `solutions`
+
+**Symptom.** `smoke_pose.py` printed:
+`SKIP: pose estimator unavailable: AttributeError: module 'mediapipe' has no attribute 'solutions'`.
+`requirements.txt` (`mediapipe>=0.10.14`) resolved to **mediapipe 1.2.3**.
+
+**Cause.** The pose stub used the 0.10.x `mp.solutions.pose.Pose` API, which was
+removed in 1.x in favour of Tasks Vision `PoseLandmarker` (and that requires a
+local `.task` model bundle we did not have).
+
+**Fix.** `pose.py` now detects the installed API at runtime: legacy
+`solutions.pose` when present, otherwise `PoseLandmarker` in VIDEO mode with a
+`REPCOACH_POSE_MODEL_PATH` setting. Downloaded `pose_landmarker_lite.task`
+(5,777,746 bytes) from Google's model storage into gitignored `models/`. Added
+`models/` to `.gitignore` and documented the step in `.env.example`.
+
+**Measured after fix** (synthetic frames, 5 frames, CPU):
+`pose FPS 30.8`, `mean infer time 32.42 ms`, `detections 0` (expected — gradient
+frames contain no person). MediaPipe emits many XNNPACK/sparsity INFO+WARNING
+lines on stderr on first load; harmless but noisy for a HUD.
+
+**Open question for later:** is 32 ms/frame on a synthetic input acceptable when
+the LLM cue budget is already ~90 ms? Need a real person in frame to measure a
+fair detection rate.
+
+## 2026-11-21T21:08:00Z — MEASURED: camera source 0
+
+`smoke_camera.py --frames 10` on the default webcam:
+`nominal_fps 30`, `size 640x480`, `mean frame time 67.04 ms`, `median FPS 31.7`,
+`worst frame time 426.50 ms`. The worst frame is almost certainly device warm-up
+(first-frame exposure/auto-focus), not steady state. Camera 0 did open on this
+machine — possibly a virtual camera. No video was recorded or committed.
+
+Also verified `openai==3.57.0` (what pip resolved) still exposes the `OpenAI`
+class, so the live client adapter does not need changing for the installed SDK.
+
+## 2026-11-21T21:10:00Z — Status at end of scaffolding session
+
+- 22 tests pass (`pytest -q`: 17 angle/rep + 5 metrics/redaction).
+- All four smoke scripts run; pose auto-SKIPs with an actionable message if the
+  model bundle is missing.
+- `main.py` prints redacted resolved config and exits; `server.py` builds a
+  FastAPI app with `/start`, `/stop`, `/status`, `/summary` stub routes.
+- `smoke_llm_latency.py` writes one redacted JSONL line per call;
+  `summarize_logs.py` reads them back successfully after the redaction fix.
+- No real LLM key was configured, no secrets printed, no video committed.
+- Milestones 0-4 done. **Milestone 5 (live loop) deliberately not started.**
+

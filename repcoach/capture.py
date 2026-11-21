@@ -92,14 +92,20 @@ class SyntheticCapture(Capture):
         self._frames = frames
         self._fps = fps
         self._index = 0
+        # Import once at construction. Importing numpy inside read() put a ~1.7 s
+        # cold-import spike into the first frame of smoke_camera measurements.
+        try:
+            import numpy as np
+        except ImportError:  # pragma: no cover
+            np = None  # type: ignore[assignment]
+        self._np = np
 
     def read(self) -> Any | None:
         if self._index >= self._frames:
             return None
         self._index += 1
-        try:
-            import numpy as np
-        except ImportError:  # pragma: no cover
+        np = self._np
+        if np is None:  # pragma: no cover
             return None
         row = (self._index * 4) % 255
         frame = np.zeros((self.height, self.width, 3), dtype=np.uint8)

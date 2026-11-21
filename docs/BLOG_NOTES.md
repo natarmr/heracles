@@ -6,26 +6,75 @@ the date and conditions attached, never estimates dressed up as measurements.
 
 ## Interesting numbers
 
-_Empty for now. First real entries should come from `smoke_llm_latency.py`
-(TTFT, total time, tok/s — median and worst) and `smoke_camera.py` (FPS)._
+### Mock LLM latency — 2026-11-21T21:02:00Z
+`n=10`, Windows, Python 3.12, mock client (offline, no key, no network).
+Token counts are `ceil(chars/4)` estimates (9-11 tokens/cue).
 
-Template for an entry:
+- TTFT: **median 30.50 ms, worst 58.20 ms**, p95 53.66 ms
+- total: **median 88.62 ms, worst 140.23 ms**, p95 138.38 ms
+- tok/s: **median 111.71, worst 64.18** (min is worst for a rate), p95 119.91
+
+Two samples had ~20-28 ms extra TTFT — scheduler jitter, not a code path.
+**Still need the real Cerebras/Kimi numbers.** That is the headline measurement
+and should replace this table once a key is configured.
+
+### Pose inference — 2026-11-21T21:06:00Z
+MediaPipe 1.2.3 Tasks API, `pose_landmarker_lite.task`, synthetic 640x480 frames,
+5 frames, CPU: **30.8 FPS, mean 32.42 ms/frame**, 0 detections (no person in a
+gradient image). Not a fair real-world number yet.
+
+### Camera — 2026-11-21T21:08:00Z
+Camera 0, 10 frames, 640x480, nominal 30 FPS:
+**median 31.7 FPS, mean 67.04 ms/frame, worst 426.50 ms** (warm-up).
+
+### Benchmark artefact — 2026-11-21T21:04:00Z
+Synthetic capture before/after moving `import numpy` out of the read loop:
+**mean 86.34 ms -> 0.40 ms**, **worst 1709.97 ms -> 0.77 ms**. Great "first
+number was the import, not the camera" beat.
+
+Template for future entries:
 ```
 2026-11-2xTxx:xxZ — <what was measured> — n=<runs>, machine=<...>, model=<...>
   TTFT: median X ms, worst Y ms
   total: median X ms, worst Y ms
-  tok/s: median X, worst Y
+  tok/s: median X, worst Y (min is worst)
   note: <conditions, e.g. warm connection, mock mode, cold start>
 ```
 
 ## Quotable moments
 
 - "Speed is the feature, not a nice-to-have: the cue has to land before the next rep."
-- Add real ones here as they happen — especially failures and surprises.
+- "The first frame took 1.7 seconds. It was not the camera. It was `import numpy`."
+- "I wrote a secret filter so good it redacted the results of the experiment."
+- "MediaPipe 1.x removed the API I was calling. The version constraint said
+  `>=0.10.14`, which technically included the thing that broke it."
+- "Median 30 ms to first token, worst 58 ms. The worst number is the one that
+  decides whether the cue lands before the next rep."
 
 ## Surprising bugs / dead ends
 
-_None yet. Record symptom, cause, fix, and the wrong turn taken first._
+1. **The security filter ate the metrics (21:00Z).** A regex alternative for
+   `token` matched our own `tokens_per_sec` key, so every latency number was
+   written to JSONL as `"[REDACTED]"` and the summarizer crashed with
+   `ValueError: could not convert string to float: '[REDACTED]'`. Wrong turn
+   first: re-ran the smoke test assuming a transient failure. Real fix: narrow
+   the regex, delete the corrupt logs, add a regression test. Strong candidate
+   for the "surprising bugs" section.
+
+2. **MediaPipe 1.x removed `mp.solutions` (21:06Z).** `mediapipe>=0.10.14`
+   resolved to 1.2.3; the pose stub died with `AttributeError`. Wrong turn
+   first: tried `import mediapipe.tasks.python.vision` — also fails in 1.x
+   (correct is `from mediapipe.tasks.python import vision`). Final fix: runtime
+   API detection plus a downloaded `.task` bundle.
+
+3. **A 1.7-second "camera frame" (21:04Z).** Worst frame time was an import of
+   numpy hiding inside `SyntheticCapture.read()`. Moved to `__init__`; worst
+   dropped to 0.77 ms. Good example of measuring before optimising.
+
+4. **"Worst tok/s" was actually best (21:02Z).** The first latency report used
+   `max` as worst for every metric; for a rate, `min` is worst. Numbers weren't
+   wrong, the label was — a nice reminder that higher-is-better metrics invert
+   the summary.
 
 ## Screenshots / clips worth capturing
 
@@ -37,6 +86,8 @@ _None yet. Record symptom, cause, fix, and the wrong turn taken first._
 | 4 | `smoke_llm_latency.py` TTFT/tok-s table | "The number the whole project lives or dies by." |
 | 5 | HUD with latency/TTFT/tok/s during a squat set | "Three numbers between a good rep and a bad one." |
 | 6 | `summarize_logs.py` output after a run | "Every rep and every cue, replayable as data." |
+| 7 | Terminal showing the `[REDACTED]` crash traceback | "The security filter that redacted the experiment." |
+| 8 | MediaPipe 1.x `AttributeError: module 'mediapipe' has no attribute 'solutions'` | "Version ranges: technically satisfied, practically broken." |
 
 ## Draft outline (v0 — update as the build evolves)
 

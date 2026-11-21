@@ -89,13 +89,15 @@ def main() -> int:
                 model=client.name,
             )
 
-    def show(label: str, stats: Stats) -> None:
-        print(f"{label:<22} median={stats.median:8.2f}  worst(max)={stats.max:8.2f}  p95={stats.p95:8.2f}")
+    def show(label: str, stats: Stats, higher_is_better: bool = False) -> None:
+        worst = stats.min if higher_is_better else stats.max
+        kind = "worst(min)" if higher_is_better else "worst(max)"
+        print(f"{label:<22} median={stats.median:8.2f}  {kind}={worst:8.2f}  p95={stats.p95:8.2f}")
 
     print("-" * 68)
     show("time to first token", Stats.from_values(ttfts))
     show("total latency", Stats.from_values(totals))
-    show("tokens / second", Stats.from_values(rates))
+    show("tokens / second", Stats.from_values(rates), higher_is_better=True)
     if logger is not None:
         print(f"logged to: {logger.path}")
     return 0

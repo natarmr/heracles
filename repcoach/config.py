@@ -63,6 +63,7 @@ class Settings:
     target_fps: int = 30
 
     pose_model: str = "complexity=1"
+    pose_model_path: str = ""  # Tasks API .task bundle (MediaPipe 1.x)
     min_detection_confidence: float = 0.5
 
     speaker: str = "null"
@@ -95,6 +96,7 @@ class Settings:
             source=_get(env, "SOURCE", ""),
             target_fps=_as_int(_get(env, "TARGET_FPS", "30")),
             pose_model=_get(env, "POSE_MODEL", "complexity=1"),
+            pose_model_path=_get(env, "POSE_MODEL_PATH", ""),
             min_detection_confidence=_as_float(
                 _get(env, "MIN_DETECTION_CONFIDENCE", "0.5")
             ),

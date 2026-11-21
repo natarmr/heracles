@@ -2,16 +2,19 @@
 
 The detector is local: no video frames leave the machine. Implementations:
 
-* :class:`MediaPipePose` — MediaPipe Solutions Pose landmarker (lazy import).
+* :class:`MediaPipePose` — supports both MediaPipe 0.10.x ``solutions.pose`` and
+  the 1.x Tasks Vision ``PoseLandmarker`` (needs a local ``.task`` model file).
 * :class:`NullPoseEstimator` — always returns None (offline plumbing checks).
 
-TODO(impl): switch to MediaPipe Tasks Vision ``PoseLandmarker`` for the Pi port
-and expose landmark visibility scores to the coach.
+TODO(impl): expose landmark visibility scores to the coach for low-confidence
+frames, and add the ``picamera2`` capture counterpart for the Pi port.
 """
 
 from __future__ import annotations
 
+import time
 from abc import ABC, abstractmethod
+from pathlib import Path
 from typing import Any
 
 from .config import Settings
@@ -40,30 +43,82 @@ class NullPoseEstimator(PoseEstimator):
 
 
 class MediaPipePose(PoseEstimator):
-    """MediaPipe Solutions pose detector, initialized lazily."""
+    """MediaPipe pose detector, initialized lazily.
 
-    def __init__(self, model_complexity: int = 1, min_detection_confidence: float = 0.5) -> None:
+    MediaPipe 1.x removed ``mp.solutions``. We detect which API is installed and
+    either use the legacy Pose solution or the Tasks Vision PoseLandmarker,
+    which requires ``model_path`` pointing to a downloaded ``.task`` bundle.
+    """
+
+    def __init__(
+        self,
+        model_complexity: int = 1,
+        min_detection_confidence: float = 0.5,
+        model_path: str = "",
+    ) -> None:
         try:
             import cv2
             import mediapipe as mp
         except ImportError as exc:  # pragma: no cover - depends on local install
             raise RuntimeError("mediapipe and opencv-python are required for pose") from exc
         self._cv2 = cv2
-        self._solution = mp.solutions.pose
-        self._pose = self._solution.Pose(
-            static_image_mode=False,
-            model_complexity=model_complexity,
-            min_detection_confidence=min_detection_confidence,
-            min_tracking_confidence=0.5,
+        self._mp = mp
+        self._mode = ""
+        self._legacy_pose: Any = None
+        self._landmarker: Any = None
+        self._last_video_ms = 0
+
+        if hasattr(mp, "solutions") and hasattr(mp.solutions, "pose"):
+            self._mode = "solutions"
+            self._legacy_pose = mp.solutions.pose.Pose(
+                static_image_mode=False,
+                model_complexity=model_complexity,
+                min_detection_confidence=min_detection_confidence,
+                min_tracking_confidence=0.5,
+            )
+            return
+
+        if not model_path or not Path(model_path).is_file():
+            raise RuntimeError(
+                "MediaPipe 1.x needs REPCOACH_POSE_MODEL_PATH pointing to a "
+                "pose_landmarker.task model file (see .env.example)"
+            )
+        from mediapipe.tasks import python as mp_tasks
+        from mediapipe.tasks.python import vision
+
+        options = vision.PoseLandmarkerOptions(
+            base_options=mp_tasks.BaseOptions(model_asset_path=str(model_path)),
+            running_mode=vision.RunningMode.VIDEO,
+            num_poses=1,
+            min_pose_detection_confidence=min_detection_confidence,
         )
+        self._mode = "tasks"
+        self._landmarker = vision.PoseLandmarker.create_from_options(options)
+
+    @property
+    def mode(self) -> str:
+        """Which MediaPipe API is in use ('solutions' or 'tasks')."""
+        return self._mode
 
     def estimate(self, frame: Any) -> Any | None:
+        if self._mode == "solutions":
+            rgb = self._cv2.cvtColor(frame, self._cv2.COLOR_BGR2RGB)
+            result = self._legacy_pose.process(rgb)
+            return result.pose_landmarks.landmark if result.pose_landmarks else None
+
         rgb = self._cv2.cvtColor(frame, self._cv2.COLOR_BGR2RGB)
-        result = self._pose.process(rgb)
-        return result.pose_landmarks.landmark if result.pose_landmarks else None
+        image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb)
+        now_ms = int(time.monotonic() * 1000)
+        timestamp = max(now_ms, self._last_video_ms + 1)
+        self._last_video_ms = timestamp
+        result = self._landmarker.detect_for_video(image, timestamp)
+        return result.pose_landmarks[0] if result.pose_landmarks else None
 
     def close(self) -> None:
-        self._pose.close()
+        if self._legacy_pose is not None:
+            self._legacy_pose.close()
+        if self._landmarker is not None:
+            self._landmarker.close()
 
 
 def _model_complexity(value: str) -> int:
@@ -79,4 +134,5 @@ def create_pose_estimator(settings: Settings) -> PoseEstimator:
     return MediaPipePose(
         model_complexity=_model_complexity(settings.pose_model),
         min_detection_confidence=settings.min_detection_confidence,
+        model_path=settings.pose_model_path,
     )

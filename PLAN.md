@@ -119,10 +119,10 @@ explicitly told to.**
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| MediaPipe wheel / onnxruntime issues on Python 3.12 | Blocks pose entirely | Python 3.11 fallback documented; `smoke_pose.py` isolates the check; pose behind interface. |
+| MediaPipe API drift on Python 3.12 | Blocks pose entirely — **hit during scaffolding**: `mediapipe>=0.10.14` resolved to 1.2.3, which removed `mp.solutions` | Runtime API detection (legacy `solutions` vs Tasks `PoseLandmarker`); `REPCOACH_POSE_MODEL_PATH` for the `.task` bundle; `smoke_pose.py` isolates the check and SKIPs with guidance. Python 3.11 remains a fallback. |
 | No webcam on this machine | Can't validate capture | `--source` video mode; `smoke_camera.py` reports cleanly when no device exists. |
 | Cerebras/Kimi endpoint or model name differs from assumption | LLM calls 401/404 | All three values env-driven; mock mode works offline; log redacted error metadata only. |
-| API TTFT too slow for "before next rep" | Core value prop fails | Measure TTFT honestly in smoke test; if > ~1s, shorten prompt / consider cached few-shot cues. |
+| API TTFT too slow for "before next rep" | Core value prop fails | Measure TTFT honestly in smoke test; if > ~1s, shorten prompt / consider cached few-shot cues. Mock baseline: 30.5 ms median TTFT; real endpoint still unmeasured. |
 | `pyttsx3` blocking the loop on `say()` | Adds perceived latency | Call TTS on a worker thread; `null` speaker for measurement runs. |
 | Secrets leaking into logs or DEVLOG | Security / blog embarrassment | Redaction helper in `metrics.py`; `.env` gitignored; no raw env dumps. |
 | Over-counting reps from noisy angles | Wrong stats -> bad cues | Smoothing + hysteresis + min-dwell, exercised by synthetic tests. |
