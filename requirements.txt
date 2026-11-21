@@ -1,0 +1,21 @@
+# RepCoach — hackathon dependencies
+# Python 3.11 or 3.12 (MediaPipe wheels). On Windows use `py -3.12 -m pip install -r requirements.txt`.
+
+# Core
+numpy>=1.24,<3
+python-dotenv>=1.0
+openai>=1.30        # OpenAI-compatible streaming client (Cerebras / mock)
+
+# Video + pose
+opencv-python>=4.9
+mediapipe>=0.10.14  # first release line with reliable cp312 wheels
+
+# Speech (offline; SAPI on Windows, eSpeak on Linux/Pi)
+pyttsx3>=2.90
+
+# Control server (milestone 6; installed now so the import in stubs resolves)
+fastapi>=0.110
+uvicorn[standard]>=0.29
+
+# Dev / test
+pytest>=8.0
