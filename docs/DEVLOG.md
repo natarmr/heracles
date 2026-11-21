@@ -195,3 +195,36 @@ identified-in-code but not empirically measured.
 **No new measurements** were taken in this step — only verification of existing
 ones.
 
+---
+
+## 2026-11-22T03:49:00+05:30 — Milestone 5 approved: build a bounded asynchronous loop
+
+**Event.** User explicitly approved starting milestone 5 after requesting an
+implementation plan. `docs/MILESTONE5.md` defines acceptance, concurrency,
+observability, CLI, testing and commit gates. FastAPI and Pi remain out of scope.
+
+**Decision.** Separate a deterministic per-frame session state machine from
+adapter lifecycle and background cue/speech workers. Pose stays on the frame
+thread initially; a slow or failed remote cue must not stall subsequent frames.
+Use injectable fakes and headless integration tests as evidence of orchestration,
+not as evidence of real squat accuracy or live API speed.
+
+**Environment blocker found before implementation.** The handoff's Python 3.12
+launcher is unavailable in this isolated Windows account, and `.venv/python.exe`
+references its previous owner's missing installation. No user-profile directory
+was accessed. A private `.tools/` runner will be installed only inside this repo;
+its path is gitignored. All previous 22-test results remain historical until
+rerun with the recovered runner.
+
+**Runner recovery.** Because this Windows account has no Python launcher, a
+python.org 3.12.10 embeddable runtime was downloaded into gitignored `.tools/`,
+with pip's standalone zip used to install test dependencies. No user-profile
+Python installation or global pip configuration was changed. The virtual env
+from the original machine is intentionally left untouched.
+
+**Design terminology.** The live loop will measure source-relative rep timestamps
+and wall-clock generation times separately. Video timestamps determine squat
+tempo; perf_counter determines latency. A `cancelled` result means a queued cue
+or speech task was superseded without running, not that a running HTTP request
+was forcibly interrupted.
+

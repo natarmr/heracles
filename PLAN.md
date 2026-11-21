@@ -108,12 +108,12 @@ hardware or secrets.
 | 2 | Interfaces + stubs | All 11 `repcoach/*.py` modules import cleanly; every public symbol has a docstring and a TODO where implementation is pending. |
 | 3 | Smoke scripts runnable | All four `smoke_*.py` run on Windows with no camera/key required for at least the mock paths; `smoke_llm_latency.py` prints median + worst TTFT, total time, tok/s over ~10 streams. |
 | 4 | Angle + rep math tested | `py -3.12 -m pytest -q` passes synthetic knee-angle sequences including a full squat, partial rep, and hysteresis/noise case. |
-| 5 | Live loop (NOT STARTED) | `py -3.12 main.py --source ...` counts squats from a video and speaks/dumps a cue per rep with HUD numbers visible. |
+| 5 | Live loop (IN PROGRESS) | `main.py --source ...` counts squats from a video and speaks/dumps a cue per rep with HUD numbers visible. Detailed execution contract: `docs/MILESTONE5.md`. |
 | 6 | Control server (NOT STARTED) | FastAPI `/start`, `/stop`, `/status`, `/summary` drive a session and `/summary` returns the JSONL stats. |
 | 7 | Pi port (NOT STARTED) | Same test suite passes on Pi 5; measured FPS/TTFT recorded in DEVLOG. |
 
-Milestones 0–4 are this session's deliverable. **Do not start milestone 5 until
-explicitly told to.**
+Milestones 0–4 are complete. Milestone 5 was explicitly approved on 2026-11-22;
+its implementation and verification follow `docs/MILESTONE5.md`.
 
 ## Risks
 

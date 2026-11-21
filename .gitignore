@@ -5,6 +5,8 @@
 
 # Python environments and caches
 .venv/
+.tools/
+.python/
 venv/
 env/
 __pycache__/

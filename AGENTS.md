@@ -3,7 +3,7 @@
 Scaffold-only hackathon repo. Read `PLAN.md` before changing code.
 
 ## Hard constraints
-- Milestones 0-4 are done. Milestone 5 (live loop in `main.py`), the FastAPI server and the Pi port are explicitly NOT started — do not implement them until the user says so.
+- Milestones 0-4 are done. Milestone 5 was approved on 2026-11-22; follow `docs/MILESTONE5.md`. The FastAPI server and Pi port remain NOT started — do not implement them until the user says so.
 - `docs/DEVLOG.md` and `docs/BLOG_NOTES.md` are deliverables: append an ISO-timestamped entry for every decision, problem, fix, measurement or plan change.
 - Commit one logical step at a time with descriptive messages; the commit log is part of the requested timeline.
 - Never print or commit secrets. There is no `.env` yet; mock mode needs none. Use `Settings.safe_dict()` for printable config.
