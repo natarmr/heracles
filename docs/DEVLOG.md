@@ -171,3 +171,27 @@ class, so the live client adapter does not need changing for the installed SDK.
 - No real LLM key was configured, no secrets printed, no video committed.
 - Milestones 0-4 done. **Milestone 5 (live loop) deliberately not started.**
 
+---
+
+## 2026-11-21T21:44:43Z — Harness switch: opencode -> OpenClaw
+
+**Event.** Milestones 0-4 were built with opencode as the coding harness. The
+project continues in OpenClaw from here; the reason given is that hackathon rules
+require OpenClaw as the harness. No product code changed as part of the switch.
+
+**Verification for the handoff.** `git log --oneline` showed 8 commits ending at
+`4ac6eaa` before this handoff commit; `.\.venv\Scripts\python.exe -m pytest -q` passes 22 tests (9 angles,
+5 metrics, 8 reps); `git status --short` is clean; no `.env` exists;
+`models\pose_landmarker_lite.task` is present (5,777,746 bytes).
+
+**Artifacts added.** `docs/HANDOFF.md` and a short pointer section appended to
+`AGENTS.md`; all pre-existing AGENTS.md content was preserved.
+
+**Discrepancy flagged.** The handoff request listed "pyttsx3 say() blocking" as
+a gotcha already hit. The repo records it as a TODO/risk in `speak.py` and
+`PLAN.md`; only the null speaker was benchmarked, so the handoff labels it
+identified-in-code but not empirically measured.
+
+**No new measurements** were taken in this step — only verification of existing
+ones.
+

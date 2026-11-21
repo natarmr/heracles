@@ -22,3 +22,8 @@ Scaffold-only hackathon repo. Read `PLAN.md` before changing code.
 - If `summarize_logs.py` raises `ValueError: could not convert string to float: '[REDACTED]'`, the log was written by the old regex; delete `logs/` and re-run the smoke script.
 - Latency semantics: for rate metrics (tok/s) worst = min, not max. Token counts are `ceil(chars/4)` estimates, not tokenizer output — don't report them as exact.
 - Mock LLM baseline (10 streams): TTFT median 30.5 ms, total median 88.6 ms. The real Cerebras/Kimi endpoint has never been measured; no key is configured.
+
+## Harness handoff
+- First file for a fresh agent: `docs/HANDOFF.md` — verified repo state, commands, measurements, open questions.
+- OpenClaw is the harness from here; opencode built milestones 0-4. Keep the devlog/blog cadence and ask before starting milestone 5.
+- Run `.\.venv\Scripts\python.exe -m pytest -q` before every commit.

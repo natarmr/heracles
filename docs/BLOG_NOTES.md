@@ -111,3 +111,18 @@ Template for future entries:
 
 Decisions, problems, fixes and measurements live in `docs/DEVLOG.md` with ISO
 timestamps. Pull concrete entries from there rather than paraphrasing from memory.
+
+## Harness change — 2026-11-21T21:44:43Z
+
+- Switched coding harness from opencode to OpenClaw (hackathon rules require
+  OpenClaw). Milestones 0-4 were built in opencode; `docs/HANDOFF.md` now carries
+  the full state transfer and is the first file a fresh agent should read.
+- Worth saving: a handoff is a blog beat of its own — "hour 2, the harness
+  changed, so everything had to be written down." Also worth keeping: I
+  re-ran `git log`, `pytest` and the file listing before writing anything, and
+  the repo won over memory when notes disagreed.
+- Clip candidate: terminal with `pytest -q` showing 22 dots plus the commit line
+  for the handoff. Caption: "A clean handoff is a green test run and an honest
+  list of what has not been measured yet."
+- Still true at handoff: the real Kimi/Cerebras TTFT is unmeasured, so the
+  headline latency number in the post must wait for a live run.
