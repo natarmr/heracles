@@ -96,6 +96,7 @@ class RepCounter:
         self._below = 0
         self._above = 0
         self._phase_start = 0.0
+        self._stand_baseline: float | None = None
         self._bottom = 0.0
         self._count = 0
 
@@ -111,6 +112,7 @@ class RepCounter:
         self._history.clear()
         self.state = "up"
         self._below = self._above = 0
+        self._stand_baseline = None
         self._count = 0
 
     def update(
@@ -125,6 +127,10 @@ class RepCounter:
 
         if self.state == "up":
             if angle <= self.down_deg:
+                if self._below == 0:
+                    # Freeze the pre-descent baseline; aborted attempts must not
+                    # contaminate the baseline for a later valid repetition.
+                    self._stand_baseline = self.standing.median()
                 self._below += 1
                 if self._below >= self.min_dwell:
                     self.state = "down"
@@ -132,8 +138,8 @@ class RepCounter:
                     self._bottom = angle
                     self._above = 0
             else:
-                self._below = 0
                 self.standing.append(angle)
+                self._below = 0
             return None
 
         # state == "down"
@@ -147,7 +153,7 @@ class RepCounter:
         return None
 
     def _complete(self, now: float, angles: Mapping[str, float] | None) -> RepEvent:
-        baseline = self.standing.median() or 175.0
+        baseline = self._stand_baseline or self.standing.median() or 175.0
         depth = max(0.0, baseline - self._bottom)
         tempo = max(0.0, now - self._phase_start)
         drift = None

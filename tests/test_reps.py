@@ -92,3 +92,15 @@ def test_reset_clears_state() -> None:
 def test_down_must_be_lower_than_up() -> None:
     with pytest.raises(ValueError):
         RepCounter(down_deg=170, up_deg=160)
+
+
+def test_aborted_descent_does_not_replace_frozen_standing_baseline() -> None:
+    counter = make_counter()
+    feed(counter, [STAND] * 5 + [124, 130] + [STAND] * 5)
+    shallow = [124, 110, 110, 110, 110] + [130, 165, STAND, STAND, STAND]
+    events = feed(counter, shallow, dt=0.1)
+    # Existing synthetic fixtures restart their fake clock at zero on each call;
+    # validate the frozen baseline/depth rather than cross-call wall-clock tempo.
+    assert len(events) == 1
+    assert events[0].stand_angle_deg == STAND
+    assert events[0].depth_deg == 68.0
