@@ -200,3 +200,11 @@ timestamps. Pull concrete entries from there rather than paraphrasing from memor
 - **Quotable from post:** "The best feature I shipped was a one-line label: SIMULATED +Nms delay (not a real provider)." and the redaction line â€” both author's own, not participant quotes.
 - **Numbers trace:** every table row points to DEVLOG timestamp + logs; tokens are `ceil(chars/4)` estimates, tok/s worst = min, live vs mock labelled.
 
+ 
+ # #   L o o p   e n g i n e e r   â ¬    2 0 2 6 - 1 1 - 2 2 T 1 6 : 4 0 : 0 0 Z   â ¬    c o n t r a c t   t o   H U D   i n   o n e   t h r e a d - s a f e   s l o t  
+  
+ -   * * M o c k   f e e d   b e a t : * *   6 0   f r a m e s   p e r   r e p ,   d u m m y   3 3   l a n d m a r k s ,   d e p t h   8 7   g o o d   v s   6 0   s h a l l o w ,   f o r m   r i n g   h e u r i s t i c .   ` M o c k F e e d ( r e p s = 5 ) `   = >   3 3 5   H u d S t a t e s ,   c u e   h o l d   1 . 2 s .   L a t e s t S t a t e   w i t h   L o c k :   f r a m e   t h r e a d   w r i t e s ,   U I   t h r e a d   r e a d s   w i t h o u t   b l o c k .   L a b e l   S I M U L A T E D .  
+ -   * * O n e - l i n e r   w i r i n g : * *   ` m a i n . p y   - - s o u r c e   c a m e r a | c l i p . m p 4   - - l l m   m o c k | l i v e   - - n o - u i   - - r e c o r d - s t a t e   s t a t e s . j s o n l `   â ¬    e a c h   f r a m e   a s d i c t   t o   J S O N L ,   n e v e r   b l o c k s   o n   L L M .   V e r i f i e d   3 0   f r a m e s   = >   3 0   l i n e s ,   r e p   1 .  
+ -   * * C u e   p o l i c y   p u n c h l i n e : * *   c o m p a c t   J S O N   s t a t s   o n l y ,   1 0 - w o r d   h a r d   c l i p ,   c o o l d o w n   1 . 2 s   o n   s o u r c e   t i m e s t a m p s ,   s k i p   g o o d   r e p s   ( p r a i s e   1   i n   3 ) ,   a l w a y s   c u e   b a d ,   d r o p   s t a l e   i f   n e x t   r e p   s t a r t e d   ( s u p e r s e s s i o n ) .   Q u o t e :   " G o o d   r e p ,   n o   n a g ;   b a d   r e p ,   o n e   c u e   b e f o r e   n e x t   r e p   o r   n e v e r . "  
+ -   * * N o   c l i p : * *   m e m o r y /   h a s   n o   v i d e o ,   s o   t h r e s h o l d s   s t a y   s y n t h e t i c   â ¬    h o n e s t   " t u n i n g   r e q u i r e s   c l i p "   l i n e .  
+ 
