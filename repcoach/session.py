@@ -42,6 +42,10 @@ class FrameResult:
     cue_request: CueRequest | None = None
     pose_detected: bool = False
     angles: dict[str, float] | None = None
+    alert_events: list[Any] | None = None
+    hold_s: float | None = None
+    hold_state: str | None = None
+    phase: str | None = None
 
 
 @dataclass(frozen=True)
@@ -95,6 +99,12 @@ class RepSession:
             alpha=self.exercise.smoothing,
         )
         self.coach = coach if coach is not None else Coach(settings)
+        from .exercise_monitor import ExerciseMonitor, PlankMonitor
+        self.monitor = None if self.exercise.name == "squat" else (
+            PlankMonitor(self.exercise) if self.exercise.name == "plank" else ExerciseMonitor(self.exercise)
+        )
+        if self.monitor is not None and hasattr(self.monitor, "counter"):
+            self.counter = self.monitor.counter
         self.clock = clock
         self.started_at_s = self.clock()
         self.frame_number = 0
@@ -107,7 +117,12 @@ class RepSession:
 
     @property
     def rep_count(self) -> int:
-        return self.counter.count
+        return self.counter.count if self.exercise.counts_reps else 0
+
+    def hold_snapshot(self) -> dict[str, float | int]:
+        if self.monitor is None or not hasattr(self.monitor, "summary"):
+            return {}
+        return self.monitor.summary()
 
     def process_frame(
         self,
@@ -138,6 +153,27 @@ class RepSession:
         if not angles:
             return FrameResult(number, timestamp_ms)
         self.frames_with_pose += 1
+        if self.monitor is not None:
+            events, details = self.monitor.update(angles, number, timestamp_ms)
+            rep = details.get("rep")
+            if rep is None or self.exercise.name == "plank":
+                return FrameResult(number, timestamp_ms, rep=rep, pose_detected=True,
+                                   angles=angles, alert_events=events, hold_s=details.get("hold_s"),
+                                   hold_state=details.get("hold_state"), phase=details.get("phase"))
+            features = FeaturePack(rep_index=rep.rep_index, angles=rep.angles, depth_deg=rep.depth_deg, tempo_s=rep.tempo_s, drift_deg=rep.drift_deg, valid=rep.valid)
+            self.rep_history.append(features)
+            if self._last_cue_timestamp_ms is None:
+                cooldown_ok = True
+            else:
+                cooldown_ok = (timestamp_ms - self._last_cue_timestamp_ms) / 1000.0 >= self._cooldown_s
+            should = self.coach.should_cue(features, cooldown_ok=cooldown_ok) if len(self.rep_history) > 2 else cooldown_ok
+            if not should:
+                return FrameResult(number, timestamp_ms, rep=rep, pose_detected=True, angles=angles, alert_events=events, hold_s=details.get("hold_s"), hold_state=details.get("hold_state"), phase=details.get("phase"))
+            self._last_cue_timestamp_ms = timestamp_ms
+            self._last_cue_time_s = observed_at_s
+            prompt = self.coach.build_prompt(features, exercise=self.exercise.name)
+            request = CueRequest(rep.rep_index, number, timestamp_ms, prompt, features, observed_at_s)
+            return FrameResult(number, timestamp_ms, rep=rep, cue_request=request, pose_detected=True, angles=angles, alert_events=events, hold_s=details.get("hold_s"), hold_state=details.get("hold_state"), phase=details.get("phase"))
         rep = self.counter.update(
             angles[self.exercise.tracked_angle],
             now_s=observed_at_s - self.started_at_s,
@@ -185,8 +221,17 @@ class RepSession:
             pose_detected=True, angles=angles,
         )
 
+    def reset_hold(self) -> bool:
+        """Reset an exercise hold clock without ending the capture session."""
+        if self.monitor is None or not hasattr(self.monitor, "reset_hold"):
+            return False
+        self.monitor.reset_hold()
+        return True
+
     def reset(self) -> None:
         """Reset counters for a new session; adapter lifetimes are external."""
+        if self.monitor is not None and hasattr(self.monitor, "reset_hold"):
+            self.monitor.reset_hold()
         self.counter.reset()
         self.started_at_s = self.clock()
         self.frame_number = self.frames_with_pose = self.last_timestamp_ms = 0

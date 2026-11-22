@@ -807,3 +807,7 @@ Submission: docs/SUBMISSION.md 2-sentence pitch + 150-word description + how Ope
 * 1.0-laptop absent locally; branch created from eat/m10. No Pi files changed. Frozen definition/status registry added; squat knee 125/160, dwell 3, EMA .4 unchanged. CLI/session/HUD/API selection wired.
 * Baseline and registry full suites passed with .tools/python/python.exe; venv target unavailable. Requested real side-view, hip-height, full-body clips with true counts. New exercises remain EXPERIMENTAL.
 * BUG: an overwrite truncated DEVLOG in the registry commit. Restored the original bytes from feat/m10 in the working tree. A dedicated docs repair commit follows immediately; this is an accidental tooling fault, not a deliberate history change.
+
+## 2026-11-23T02:30:00Z -- EX-01 registry
+
+stub

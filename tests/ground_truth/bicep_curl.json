@@ -1,0 +1,13 @@
+{
+  "clip": "synthetic-bicep-curl",
+  "exercise": "bicep-curl",
+  "source_note": "Synthetic angles only — no real clip yet. Replace with side-view, hip-height, full-body clip when provided. Thresholds 160/50 are hypotheses.",
+  "camera_view": "side",
+  "expected_rep_count": 3,
+  "status": "EXPERIMENTAL",
+  "reps": [
+    {"index": 1, "start_s": 0, "end_s": 2, "quality": "good", "faults": []},
+    {"index": 2, "start_s": 3, "end_s": 5, "quality": "good", "faults": []},
+    {"index": 3, "start_s": 6, "end_s": 8, "quality": "good", "faults": []}
+  ]
+}

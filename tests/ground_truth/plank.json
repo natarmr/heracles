@@ -1,0 +1,14 @@
+{
+  "clip": "synthetic-plank",
+  "exercise": "plank",
+  "source_note": "Synthetic hold. Replace with real side-view hold with valid intervals.",
+  "camera_view": "side, level floor",
+  "expected_rep_count": 0,
+  "status": "EXPERIMENTAL",
+  "holds": [
+    {"start_s": 0, "end_s": 10, "quality": "good"},
+    {"start_s": 12, "end_s": 20, "quality": "good"}
+  ],
+  "total_hold_s": 18.0,
+  "longest_valid_hold_s": 10.0
+}

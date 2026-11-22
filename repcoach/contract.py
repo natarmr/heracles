@@ -18,7 +18,7 @@ from typing import List, Optional
 # Allowed value sets
 # ---------------------------------------------------------------------------
 ALLOWED_SOURCES = ("camera", "file", "mock")
-ALLOWED_PHASES = ("standing", "descending", "bottom", "ascending")
+ALLOWED_PHASES = ("standing", "descending", "bottom", "ascending", "hold", "paused")
 ALLOWED_CUE_STATES = ("idle", "pending", "streaming", "final")
 ALLOWED_LATENCY_MODES = ("live", "mock", "simulated")
 
@@ -212,6 +212,8 @@ class HudState:
     rep: RepState = field(default_factory=RepState)
     cue: CueState = field(default_factory=CueState)
     latency: LatencyState = field(default_factory=LatencyState)
+    hold_s: Optional[float] = None
+    hold_state: Optional[str] = None
 
     def __post_init__(self) -> None:
         # landmarks: must be 0 or 33 entries

@@ -120,6 +120,46 @@ SQUAT = ExerciseDefinition(
 )
 registry = ExerciseRegistry()
 registry.register(SQUAT)
+registry.register(ExerciseDefinition(
+    name="bicep-curl", aliases=("curl", "curls", "bicep curl", "bicep curls"),
+    tracked_landmarks=("shoulder", "elbow", "wrist", "hip"), tracked_angle="elbow",
+    down_deg=50.0, up_deg=160.0, hysteresis_deg=110.0, min_dwell=3, smoothing=0.4,
+    fault_rules={"torso_swing_deg": 0.035, "elbow_drift_deg": 0.04, "partial_range_target_deg": 50},
+    per_strictness_overrides=_strictness(50, 160),
+    cue_wording_hints=("keep your torso still", "keep your elbow anchored", "reach full curl"),
+    camera_view_required="side", status=ExerciseStatus.EXPERIMENTAL,
+))
+registry.register(ExerciseDefinition(
+    name="push-up", aliases=("pushup", "pushups", "push up", "push-ups"),
+    tracked_landmarks=("shoulder", "elbow", "wrist", "hip", "ankle"), tracked_angle="elbow",
+    down_deg=90.0, up_deg=160.0, hysteresis_deg=70.0, min_dwell=3, smoothing=0.4,
+    fault_rules={"body_line_deviation_deg": 12, "partial_depth_target_deg": 90},
+    per_strictness_overrides=_strictness(90, 160),
+    cue_wording_hints=("keep shoulders hips ankles aligned", "lower to full depth"),
+    camera_view_required="side, level floor", status=ExerciseStatus.EXPERIMENTAL,
+))
+registry.register(ExerciseDefinition(
+    name="overhead-press", aliases=("press", "shoulder-press", "shoulder press", "overhead press"),
+    tracked_landmarks=("shoulder", "elbow", "wrist", "hip"), tracked_angle="elbow",
+    down_deg=90.0, up_deg=170.0, hysteresis_deg=80.0, min_dwell=3, smoothing=0.4,
+    fault_rules={"lean_back_deg": 15, "lockout_target_deg": 170},
+    per_strictness_overrides=_strictness(90, 170),
+    cue_wording_hints=("keep your torso upright", "finish the lockout"),
+    camera_view_required="side", status=ExerciseStatus.EXPERIMENTAL,
+))
+
+
+registry.register(ExerciseDefinition(
+    name="plank", aliases=("planks",),
+    tracked_landmarks=("shoulder", "hip", "ankle"), tracked_angle="body_line",
+    down_deg=168.0, up_deg=180.0, hysteresis_deg=12.0, min_dwell=4, smoothing=0.4,
+    fault_rules={"body_line_deviation_deg": 12}, per_strictness_overrides={
+        "easy": {"body_line_deviation_deg": 16}, "normal": {},
+        "strict": {"body_line_deviation_deg": 8},
+    }, cue_wording_hints=("keep shoulders hips ankles aligned",),
+    camera_view_required="side, level floor", status=ExerciseStatus.EXPERIMENTAL,
+    counts_reps=False,
+))
 
 
 def select_exercise(name: str = "squat") -> ExerciseDefinition:

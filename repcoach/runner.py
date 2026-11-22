@@ -193,82 +193,100 @@ class SessionRunner:
                 self.processed_frames += 1
                 # local fault alerts — event-based, phase-gated, at most one per rep/type
                 try:
-                    from .coach import LEAN_CONSECUTIVE_FRAMES, ALERT_HOLD_FRAMES
-                    import statistics as _stats
-                    tl = None
-                    if getattr(result, 'angles', None) and isinstance(result.angles, dict):
-                        tl = result.angles.get('torso_lean_deg')
-                    _phase = "standing"
-                    try:
-                        _phase = {"up": "standing", "down": "bottom"}.get(getattr(self.session.counter, 'state', 'up'), "standing")
-                    except Exception:
-                        _phase = "standing"
-                    knee_val = None
-                    try:
-                        if result.angles and result.angles.get('knee') is not None:
-                            knee_val = float(result.angles['knee'])
-                    except Exception:
-                        knee_val = None
-                    if tl is not None and _phase == "standing" and knee_val is not None and knee_val > 160:
-                        try:
-                            self._lean_baseline_window.append(float(tl))
-                        except Exception:
-                            pass
-                    baseline = None
-                    try:
-                        if len(self._lean_baseline_window) >= 10:
-                            baseline = _stats.median(list(self._lean_baseline_window))
-                    except Exception:
-                        baseline = None
-                    from .coach import lean_threshold
-                    th = lean_threshold(baseline)
-                    if tl is not None and _phase == "bottom" and tl > th:
-                        self._lean_consecutive += 1
+                    # Generic exercise alerts produced by ExerciseMonitor/PlankMonitor
+                    if getattr(result, 'alert_events', None) is not None:
+                        monitor = getattr(self.session, 'monitor', None)
+                        engine = getattr(monitor, 'engine', None) if monitor else None
+                        active = [e.text for e in getattr(engine, 'active', [])] if engine else []
+                        self._latest_alerts = active
+                        for ev in result.alert_events:
+                            d = ev.as_dict() if hasattr(ev, 'as_dict') else dict(ev)
+                            d.update(frame_idx=self.frames_read, timestamp_ms=timestamp_ms, timestamp=timestamp_ms, source="local", exercise=self.session.exercise.name)
+                            self.logger.log_event("alert", frame_idx=self.frames_read, timestamp_ms=timestamp_ms, alert=d.get("text",""), angles=dict(result.angles) if result.angles else {}, rep_index=d.get("rep_index"), phase=d.get("phase"), exercise=self.session.exercise.name, fault_type=d.get("fault_type"))
+                            self._alert_events.append(d)
+                            if self._alert_file is not None:
+                                try:
+                                    with self._alert_file.open("a", encoding="utf-8") as fh:
+                                        fh.write(json.dumps(d, sort_keys=True) + "\n")
+                                except Exception:
+                                    pass
                     else:
-                        if tl is None or tl <= th:
-                            self._lean_consecutive = 0
-                        elif _phase != "bottom":
-                            self._lean_consecutive = 0
-                    new_events: list[str] = []
-                    current_rep_for_gate = self.session.rep_count + 1
-                    if self._lean_consecutive >= LEAN_CONSECUTIVE_FRAMES and self._lean_fired_rep != current_rep_for_gate:
-                        msg = f"forward lean {tl:.0f}°"
-                        new_events.append(msg)
-                        self._lean_fired_rep = current_rep_for_gate
-                        self._active_alerts.append({"text": msg, "hold": ALERT_HOLD_FRAMES, "fault_type": "lean", "rep_idx": current_rep_for_gate, "phase": _phase})
-                        self._lean_consecutive = 0
-                    if getattr(result, 'rep', None) is not None:
-                        rep_ev = result.rep
+                        from .coach import LEAN_CONSECUTIVE_FRAMES, ALERT_HOLD_FRAMES
+                        import statistics as _stats
+                        tl = None
+                        if getattr(result, 'angles', None) and isinstance(result.angles, dict):
+                            tl = result.angles.get('torso_lean_deg')
+                        _phase = "standing"
                         try:
-                            depth = float(getattr(rep_ev, 'depth_deg', 0))
-                            valid = bool(getattr(rep_ev, 'valid', True))
-                            if (not valid or depth < 45) and self._shallow_fired_rep != rep_ev.rep_index:
-                                msg2 = f"shallow depth {depth:.0f}°"
-                                new_events.append(msg2)
-                                self._shallow_fired_rep = rep_ev.rep_index
-                                self._active_alerts.append({"text": msg2, "hold": ALERT_HOLD_FRAMES, "fault_type": "shallow", "rep_idx": rep_ev.rep_index, "phase": "bottom"})
+                            _phase = {"up": "standing", "down": "bottom"}.get(getattr(self.session.counter, 'state', 'up'), "standing")
                         except Exception:
-                            pass
-                    kept = []
-                    for a in self._active_alerts:
-                        a['hold'] -= 1
-                        if a['hold'] <= 0:
-                            continue
-                        if a['fault_type'] == 'lean' and _phase == 'standing':
-                            continue
-                        kept.append(a)
-                    self._active_alerts = kept
-                    self._latest_alerts = [a['text'] for a in self._active_alerts]
-                    for msg in new_events:
-                        evt = {"type": "alert", "frame_idx": self.frames_read, "timestamp_ms": timestamp_ms, "timestamp": timestamp_ms, "source": "local", "text": msg, "alert": msg, "angles": dict(result.angles) if result.angles else {}, "rep_index": getattr(result.rep, 'rep_index', None) if getattr(result, 'rep', None) else current_rep_for_gate, "rep": getattr(result.rep, 'rep_index', None) if getattr(result, 'rep', None) else current_rep_for_gate, "phase": _phase, "torso_lean_deg": tl, "knee_angle": knee_val}
-                        self.logger.log_event("alert", frame_idx=self.frames_read, timestamp_ms=timestamp_ms, alert=msg, angles=dict(result.angles) if result.angles else {}, rep_index=evt["rep_index"], phase=_phase, torso_lean_deg=tl)
-                        self._alert_events.append(evt)
-                        if self._alert_file is not None:
+                            _phase = "standing"
+                        knee_val = None
+                        try:
+                            if result.angles and result.angles.get('knee') is not None:
+                                knee_val = float(result.angles['knee'])
+                        except Exception:
+                            knee_val = None
+                        if tl is not None and _phase == "standing" and knee_val is not None and knee_val > 160:
                             try:
-                                with self._alert_file.open("a", encoding="utf-8") as fh:
-                                    fh.write(json.dumps(evt, sort_keys=True) + "\n")
+                                self._lean_baseline_window.append(float(tl))
                             except Exception:
                                 pass
+                        baseline = None
+                        try:
+                            if len(self._lean_baseline_window) >= 10:
+                                baseline = _stats.median(list(self._lean_baseline_window))
+                        except Exception:
+                            baseline = None
+                        from .coach import lean_threshold
+                        th = lean_threshold(baseline)
+                        if tl is not None and _phase == "bottom" and tl > th:
+                            self._lean_consecutive += 1
+                        else:
+                            if tl is None or tl <= th:
+                                self._lean_consecutive = 0
+                            elif _phase != "bottom":
+                                self._lean_consecutive = 0
+                        new_events: list[str] = []
+                        current_rep_for_gate = self.session.rep_count + 1
+                        if self._lean_consecutive >= LEAN_CONSECUTIVE_FRAMES and self._lean_fired_rep != current_rep_for_gate:
+                            msg = f"forward lean {tl:.0f}°"
+                            new_events.append(msg)
+                            self._lean_fired_rep = current_rep_for_gate
+                            self._active_alerts.append({"text": msg, "hold": ALERT_HOLD_FRAMES, "fault_type": "lean", "rep_idx": current_rep_for_gate, "phase": _phase})
+                            self._lean_consecutive = 0
+                        if getattr(result, 'rep', None) is not None:
+                            rep_ev = result.rep
+                            try:
+                                depth = float(getattr(rep_ev, 'depth_deg', 0))
+                                valid = bool(getattr(rep_ev, 'valid', True))
+                                if (not valid or depth < 45) and self._shallow_fired_rep != rep_ev.rep_index:
+                                    msg2 = f"shallow depth {depth:.0f}°"
+                                    new_events.append(msg2)
+                                    self._shallow_fired_rep = rep_ev.rep_index
+                                    self._active_alerts.append({"text": msg2, "hold": ALERT_HOLD_FRAMES, "fault_type": "shallow", "rep_idx": rep_ev.rep_index, "phase": "bottom"})
+                            except Exception:
+                                pass
+                        kept = []
+                        for a in self._active_alerts:
+                            a['hold'] -= 1
+                            if a['hold'] <= 0:
+                                continue
+                            if a['fault_type'] == 'lean' and _phase == 'standing':
+                                continue
+                            kept.append(a)
+                        self._active_alerts = kept
+                        self._latest_alerts = [a['text'] for a in self._active_alerts]
+                        for msg in new_events:
+                            evt = {"type": "alert", "frame_idx": self.frames_read, "timestamp_ms": timestamp_ms, "timestamp": timestamp_ms, "source": "local", "text": msg, "alert": msg, "angles": dict(result.angles) if result.angles else {}, "rep_index": getattr(result.rep, 'rep_index', None) if getattr(result, 'rep', None) else current_rep_for_gate, "rep": getattr(result.rep, 'rep_index', None) if getattr(result, 'rep', None) else current_rep_for_gate, "phase": _phase, "torso_lean_deg": tl, "knee_angle": knee_val}
+                            self.logger.log_event("alert", frame_idx=self.frames_read, timestamp_ms=timestamp_ms, alert=msg, angles=dict(result.angles) if result.angles else {}, rep_index=evt["rep_index"], phase=_phase, torso_lean_deg=tl)
+                            self._alert_events.append(evt)
+                            if self._alert_file is not None:
+                                try:
+                                    with self._alert_file.open("a", encoding="utf-8") as fh:
+                                        fh.write(json.dumps(evt, sort_keys=True) + "\n")
+                                except Exception:
+                                    pass
                 except Exception:
                     pass
                 if result.rep is not None:
@@ -445,12 +463,20 @@ class SessionRunner:
                 )
             phase = "standing"
             try:
-                phase_map = {"up": "standing", "down": "bottom"}
-                phase = phase_map.get(getattr(self.session.counter, 'state', 'up'), "standing")
-                if result.rep is not None:
-                    phase = "standing"
+                if getattr(result, 'phase', None):
+                    phase = result.phase
+                else:
+                    phase_map = {"up": "standing", "down": "bottom"}
+                    phase = phase_map.get(getattr(self.session.counter, 'state', 'up'), "standing")
+                    if result.rep is not None:
+                        phase = "standing"
             except Exception:
                 pass
+            # Clamp to allowed HUD phases
+            if phase not in ("standing","bottom","descending","ascending","hold","paused"):
+                phase = "standing"
+            if phase in ("hold","paused"):
+                phase = "hold"
             last_rep = None
             if getattr(self.session.counter, 'count', 0) > 0 and getattr(result, 'rep', None) is not None:
                 r = result.rep
@@ -491,8 +517,17 @@ class SessionRunner:
                     session_info = SessionInfo(id=self.logger.session_id, exercise=exercise_name, source="camera")
             except Exception:
                 pass
-            state = HudState(t=round(t,3), frame_idx=self.frames_read, fps=float(fps), session=session_info, landmarks=lm_list, joints=joints, rep=rep_state, cue=cue_state, latency=latency)
+            hold_s = getattr(result, 'hold_s', None)
+            hold_state = getattr(result, 'hold_state', None)
+            state = HudState(t=round(t,3), frame_idx=self.frames_read, fps=float(fps), session=session_info, landmarks=lm_list, joints=joints, rep=rep_state, cue=cue_state, latency=latency, hold_s=hold_s, hold_state=hold_state)
             object.__setattr__(state, "exercise_status", self.session.exercise.status.value)
+            if hold_s is not None:
+                try:
+                    snap = self.session.hold_snapshot()
+                    object.__setattr__(state, "hold_total_s", snap.get("total_hold_s"))
+                    object.__setattr__(state, "hold_longest_s", snap.get("longest_valid_hold_s"))
+                except Exception:
+                    pass
             try:
                 alerts = list(getattr(self, '_latest_alerts', []) or [])
                 object.__setattr__(state, 'alerts', alerts)
@@ -588,6 +623,12 @@ class SessionRunner:
             base["alert_count"] = len(getattr(self, '_alert_events', []))
             if getattr(self, '_alert_file', None) is not None:
                 base["alerts_path"] = str(self._alert_file)
+            try:
+                snap = self.session.hold_snapshot()
+                if snap:
+                    base.update(snap)
+            except Exception:
+                pass
             base["degraded"] = bool(self.latest_metrics.error)
             if getattr(self, '_take_video_path', None) is not None:
                 base["take"] = str(getattr(self, 'record_take', ''))
