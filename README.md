@@ -36,7 +36,7 @@ Four **platform seams** — `capture`, `pose`, `speak`, `llm` — are narrow ABC
 `py` launcher — this box has no `python` on `PATH`. The venv already has all deps; or use the repo-local fallback at `.\.tools\python\python.exe` (embedded 3.12.10, see [AGENTS.md](AGENTS.md)).
 
 ```powershell
-cd D:\Code\workoutgrader
+cd workoutgrader   # your local clone path
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1          # may need: Set-ExecutionPolicy -Scope Process Bypass
 python -m pip install --upgrade pip
