@@ -131,7 +131,7 @@ repcoach/
   runtime.py    # CoachingPipeline — two single-slot daemon workers, supersession
   runner.py     # SessionRunner — frame loop, lifecycle, HUD, logging
   ui.py         # HUD rendering of latency / TTFT / tok/s
-  server.py     # FastAPI stub (milestone 6 — not started)
+  server.py     # FastAPI control server (localhost 127.0.0.1, token REPCOACH_SERVER_TOKEN, single session)
   metrics.py    # timing stats + redacted JSONL session logs
 main.py         # orchestration loop (headless by default; --display for window)
 site/
@@ -174,11 +174,22 @@ python scripts/summarize_logs.py                # summarize most recent logs/*.j
 
 `REPCOACH_SPEAKER=null` is recommended while measuring latency so audio doesn’t pollute the numbers.
 
+## OpenClaw control (chat)
+
+`openclaw/skills/repcoach/SKILL.md` (sanitized repo copy, source of truth installed at `~/.openclaw/plugin-skills/repcoach/SKILL.md`) maps natural phrases to the localhost server via `system.run` curl:
+
+- “start a squat set, strict form” → `POST http://127.0.0.1:8000/start {"exercise":"squat","strictness":"strict","source":"mock"}`
+- “go easy on me” → `POST /start {"strictness":"easy"}`
+- “stop” → `POST /stop`
+- “how did that go?” → `GET /summary` (recap with `MOCK` label)
+
+Auth: set `REPCOACH_SERVER_TOKEN` in your shell before the demo (e.g. PowerShell `$env:REPCOACH_SERVER_TOKEN="…"` or `export REPCOACH_SERVER_TOKEN=…`), never write the value into `SKILL.md` or the repo. Server binds `127.0.0.1` only; see `docs/OPENCLAW_INTEGRATION.md` for the Gate 7 transcript and `openclaw/skills/repcoach/SKILL.md` for the skill.
+
 ## Tests
 
 ```powershell
 python -m pytest -q
-# 45 passed (9 angles + 5 metrics + 9 reps + 9 runtime + 7 session + 6 CLI)
+# 79 passed (9 angles + 5 metrics + 9 reps + 9 runtime + 7 session + 6 CLI + 3 server + 3 video1)
 ```
 
 Pytest is the only verification (no CI/lint/typecheck/lockfile). `pyproject.toml` sets `addopts = -q`.

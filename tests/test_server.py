@@ -66,3 +66,19 @@ def test_strictness_mapping():
     # bad strictness
     r = c.post("/start", json={"exercise": "squat", "strictness": "hard", "source": "mock"})
     assert r.status_code == 400
+
+def test_recap_strictness_mock_label_and_grammar():
+    c = client()
+    r = c.post("/start", json={"exercise": "squat", "strictness": "strict", "source": "mock"})
+    assert r.status_code == 200
+    import time as _t; _t.sleep(1.0)
+    s = c.get("/summary")
+    assert s.status_code == 200
+    j = s.json()
+    # strictness must be the started one, not later default
+    assert j["strictness"] == "strict"
+    assert "Strictness strict" in j["recap"]
+    assert "MOCK" in j["recap"]
+    # grammar: 1 rep not 1 reps
+    assert "1 rep " in j["recap"]
+    assert "1 reps " not in j["recap"]

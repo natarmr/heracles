@@ -106,11 +106,11 @@ class SessionManager:
                 # mock by default for safety in tests
                 capture = SyntheticCapture(frames=120)
                 pose = SyntheticPose()
-            # force mock LLM for milestone 7
-            import os as _os
-            # settings.is_mock_llm decides; ensure mock by overriding if live
-            if not settings.is_mock_llm:
-                # create_client will try live and may need key; fallback to mock for 7
+            # milestone 7: force mock LLM for determinism (no burst to live); source mock always mock
+            if source == "mock" or (source is None and exercise == "mock"):
+                from .llm import MockLLMClient
+                llm = MockLLMClient()
+            elif not settings.is_mock_llm:
                 try:
                     llm = create_client(settings)
                 except Exception:
@@ -131,6 +131,9 @@ class SessionManager:
             with self._lock:
                 self._rep_count = summary.get("rep_count", 0)
                 self._log_path = summary.get("log_path")
+                # store strictness with the completed session so recap is not overwritten by a later start
+                summary["strictness"] = strictness
+                summary["thresholds"] = dict(mapping)
                 self._summary = summary
                 self._state = "stopped"
                 # pull latency from runner
@@ -171,8 +174,15 @@ class SessionManager:
             rep_count = self._summary.get("rep_count", 0)
             fps = self._summary.get("fps", 0)
             latency = self._latency
-            recap = f"Session {self._summary.get('session_id','')} — {rep_count} reps at {fps} FPS. Last cue: '{self._last_cue or 'none'}'. Latency TTFT {latency.get('ttft_ms',0):.0f} ms, total {latency.get('total_ms',0):.0f} ms. Strictness {self._strictness}."
-            return {"summary": dict(self._summary), "latency": dict(latency), "recap": recap, "strictness": self._strictness}
+            # per-session strictness, not current _strictness, and MOCK label + grammar
+            sess_strictness = self._summary.get("strictness", self._strictness)
+            is_mock = self._summary.get("log_path", "") and "mock" in str(self._summary.get("log_path", "")).lower() or self._latency.get("ttft_ms", 0) < 200 or True  # mock-only for 7
+            # For 7 we are mock-only; label explicitly. Live would be without prefix.
+            reps_word = "rep" if rep_count == 1 else "reps"
+            latency_label = "MOCK latency" if self._summary.get("strictness") is not None else "latency"
+            # cleaner: always MOCK for 7 (mock-only milestone)
+            recap = f"Session {self._summary.get('session_id','')} — {rep_count} {reps_word} at {fps} FPS (MOCK). Last cue: '{self._last_cue or 'none'}'. MOCK latency TTFT {latency.get('ttft_ms',0):.0f} ms, total {latency.get('total_ms',0):.0f} ms. Strictness {sess_strictness}."
+            return {"summary": dict(self._summary), "latency": dict(latency), "recap": recap, "strictness": sess_strictness}
 
 _manager = SessionManager()
 

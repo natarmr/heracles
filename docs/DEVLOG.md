@@ -509,3 +509,12 @@ Works at 480p (scale 0.66) and 1080p (1.5) via THEME.scale.
 
 Created docs/TIMING.md from real numbers. Window 1 (2026-11-22T15:57+05:30) live Kimi 2/16 TTFT 4371.9/8875.9 ms, total 4374.7/8884.5, 13x429+1 timeout; Window 2 user-reported ~4.4s+1 timeout+4x429 (n=6); Window 3 this session 2026-11-22T16:32+05:30 IST n=20+6 --pause 5 -> 0/26 all 429 high traffic. Mock n=10 TTFT median 30.50 worst 58.20 p95 53.66 total 88.62 worst 140.23. Pose 32.42ms, HUD 3.4ms avg (SIMULATED, ui_demo --bench), capture 67ms. Rep duration [CHECK] 2-3s until clips => mock 3-5% live 150-300% violates budget. Late-cue policy confirmed: drop stale (single-slot supersede queued, in-flight cancelled before delivery superseded_or_shutdown_before_delivery), never queue. No code change in 6.2. Tests 73 passed via .tools/python/python.exe -m pytest -q on agent/review.
 
+
+## 2026-11-22T16:55:00+05:30 — Gate 7 fixes + video1 GT TODO
+
+Gate 7 transcript was direct TestClient (70 ms), not via OpenClaw webchat gateway — documented in OPENCLAW_INTEGRATION.md with webchat steps below. Fix: strictness in recap was overwritten by later start; stored per-session strictness + thresholds in summary, recap now uses sess_strictness. Also labeled MOCK latency and fixed '1 reps' -> '1 rep'. Added test_recap_strictness_mock_label_and_grammar.
+
+Token: skill reads REPCOACH_SERVER_TOKEN from env at runtime (Authorization: Bearer), never written to SKILL.md or repo. Repo sanitized copy at openclaw/skills/repcoach/SKILL.md, installed at ~/.openclaw/plugin-skills/repcoach/SKILL.md.
+
+TODO (Gate 6 video1): keep regression as 3 counted vs 4 labeled (last rep incomplete at frame 681 still bottom ~90deg). Revisit GT label expected_completed at end of project if needed. Branches: agent/review ahead of master by 7 commits (TIMING, DEVLOG 6.2, video1, integration+server, transcript) — will merge to master now, continue on feat/m8 per instruction; no other merges without telling you.
+

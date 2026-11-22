@@ -55,7 +55,7 @@ Both keep `mock` for 7 until Kimi stable; real round-trips logged as `chat comma
 
 ## 7.3 End-to-end mock transcript (Gate 7)
 
-Date: 2026-11-22T14:44Z Asia/Calcutta. `TestClient` against `repcoach/server.py` (mock source, mock LLM) — no Kimi calls per Gate 7 instruction to keep 7 on mock until stable. Secrets redacted (no token value shown; `REPCOACH_SERVER_TOKEN` not set for this transcript).
+Date: 2026-11-22T14:44Z Asia/Calcutta. **Direct `TestClient` (not via OpenClaw chat gateway)** against `repcoach/server.py` (mock source, mock LLM) — no Kimi calls per Gate 7 instruction to keep 7 on mock until stable. Secrets redacted (no token value shown; `REPCOACH_SERVER_TOKEN` not set for this transcript). The 70 ms command-to-start is direct localhost, not webchat round-trip. For a true webchat test, see steps below.
 
 ```
 > start a squat set, strict form   -> POST /start {exercise:"squat", strictness:"strict", source:"mock"}
@@ -81,7 +81,7 @@ Timings (mock, localhost loopback, no network):
 - mock frames: 60 frames in ~0.14 s → 421 FPS; rep detection 1 rep (synthetic mock feed, not video1)
 - strictness "strict"→120/165, "easy"→130/155 logged per request
 
-Skill file: `~/.openclaw/plugin-skills/repcoach/SKILL.md` created (maps the 4 natural phrases → the endpoints, `system.run` curl, localhost-only, small/readable). Webchat direct is the current channel (`webchat` per `inbound_meta`); Telegram/WhatsApp would need `openclaw channels add` [CHECK].
+Skill file: `~/.openclaw/plugin-skills/repcoach/SKILL.md` created (maps the 4 natural phrases → the endpoints, `system.run` curl, localhost-only, small/readable). Sanitized repo copy at `openclaw/skills/repcoach/SKILL.md` — referenced in `README.md` (OpenClaw control) and here. Token: skill reads `REPCOACH_SERVER_TOKEN` from environment at runtime (`Authorization: Bearer $REPCOACH_SERVER_TOKEN`), never written into SKILL.md or repo; set before demo via PowerShell `$env:REPCOACH_SERVER_TOKEN="..."` or `export REPCOACH_SERVER_TOKEN=...` then start `uvicorn repcoach.server:create_app --factory --host 127.0.0.1 --port 8000`. Webchat direct is the current channel (`webchat` per `inbound_meta`); Telegram/WhatsApp would need `openclaw channels add` [CHECK].
 
 Live Kimi not used for 7 — per instruction to keep 7 on mock until stable. When you ask, live transcript will be recorded separately with same shape and real TTFT numbers (separate backoff from latency per Gate 7).
 
