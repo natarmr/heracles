@@ -36,7 +36,7 @@ latency, time to first token and tokens/sec, because inference speed is the poin
 - Graceful degradation when MediaPipe or a camera is unavailable.
 
 ### Could (stretch / post-hackathon)
-- Raspberry Pi 5 port (same interfaces, different capture + TTS implementations).
+- Other platform support (e.g. Raspberry Pi — capture, pose, speech and LLM client sit behind interfaces so other platforms could be supported; only Windows has been tested; a Raspberry Pi port wasn't completed).
 - More exercises (push-ups, overhead press) as pluggable rep definitions.
 - Local tiny-model fallback for cue generation when the API is unreachable.
 - Recording of annotated clips for the blog post.
@@ -88,11 +88,11 @@ writes both the rep line and the LLM line; `HUD.render(...)` shows the numbers.
 
 ## Interfaces (the portability seam)
 
-| Interface | Module | Windows impl | Pi impl (later) |
+| Interface | Module | Windows impl | Other platforms |
 |---|---|---|---|
-| `Capture` | `capture.py` | OpenCV `VideoCapture` | `picamera2` / OpenCV |
-| `PoseEstimator` | `pose.py` | MediaPipe Tasks Vision | same (ARM wheel TBD) |
-| `Speaker` | `speak.py` | `pyttsx3` (SAPI) | espeak / `pyttsx3` |
+| `Capture` | `capture.py` | OpenCV `VideoCapture` | Capture, pose, speech and the LLM client sit behind interfaces so other platforms could be supported; only Windows has been tested. |
+| `PoseEstimator` | `pose.py` | MediaPipe Tasks Vision | same |
+| `Speaker` | `speak.py` | `pyttsx3` (SAPI) | same |
 | `LLMClient` | `llm.py` | streaming HTTP | same |
 
 Each is a small `Protocol`/ABC with a docstring and a TODO for full wiring.
@@ -110,7 +110,7 @@ hardware or secrets.
 | 4 | Angle + rep math tested | `py -3.12 -m pytest -q` passes synthetic knee-angle sequences including a full squat, partial rep, and hysteresis/noise case. |
 | 5 | Live loop (IN PROGRESS) | `main.py --source ...` counts squats from a video and speaks/dumps a cue per rep with HUD numbers visible. Detailed execution contract: `docs/MILESTONE5.md`. |
 | 6 | Control server (NOT STARTED) | FastAPI `/start`, `/stop`, `/status`, `/summary` drive a session and `/summary` returns the JSONL stats. |
-| 7 | Pi port (NOT STARTED) | Same test suite passes on Pi 5; measured FPS/TTFT recorded in DEVLOG. |
+| 7 | Pi port | **Not done (out of scope for submission)** — capture, pose, speech and LLM client sit behind interfaces so other platforms could be supported; only Windows has been tested; a Raspberry Pi port wasn't completed. |
 
 Milestones 0–4 are complete. Milestone 5 was explicitly approved on 2026-11-22;
 its implementation and verification follow `docs/MILESTONE5.md`.

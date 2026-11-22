@@ -290,7 +290,7 @@ hr.soft{border:none; border-top:1px solid var(--border); margin:18px 0}
           </div>
           <div class="meta-row" aria-label="Project meta">
             <span class="meta-pill"><strong>Windows</strong> + Python 3.12 first</span>
-            <span class="meta-pill"><strong>Pi 5</strong> port next</span>
+<span class="meta-pill"><strong>Windows</strong> tested — Pi port not completed</span>
             <span class="meta-pill"><strong>tests</strong> · mock + live smoke — run <code>pytest -q</code></span>
           </div>
         </div>
@@ -440,7 +440,7 @@ hr.soft{border:none; border-top:1px solid var(--border); margin:18px 0}
           <line x1="622" y1="116" x2="616" y2="146" class="arrow" opacity="0.7"/>
 
           <!-- bottom seam note -->
-          <text x="12" y="218" class="note-svg">Platform seams (ABCs): capture · pose · llm · speak — swap impls, not the loop. Pi port keeps the same contract.</text>
+          <text x="12" y="218" class="note-svg">Platform seams (ABCs): capture · pose · llm · speak — capture, pose, speech and LLM client sit behind interfaces; only Windows tested.</text>
           <text x="12" y="234" class="note-svg">Frame thread: capture → pose → angles → rep event. Off-thread (single-slot, superseding): LLM stream → speech. Shutdown is deadline-bounded.</text>
           <text x="12" y="254" class="note-svg">Never commit .env. Settings.safe_dict() is the only printable config. Token counts are ceil(chars/4) estimates.</text>
 
@@ -522,7 +522,7 @@ hr.soft{border:none; border-top:1px solid var(--border); margin:18px 0}
 
       <div class="tabs" role="tablist" aria-label="Platform">
         <button class="tab" role="tab" aria-selected="true" data-tab="win" id="tab-win">Windows / PowerShell</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="pi" id="tab-pi">Raspberry Pi 5</button>
+<button class="tab" role="tab" aria-selected="false" data-tab="pi" id="tab-pi">Other platforms</button>
       </div>
 
       <div class="run-grid">
@@ -545,18 +545,12 @@ python main.py --source clip.mp4 --frames 300 --display
 python scripts/summarize_logs.py</code></pre>
         </div>
         <div class="code-card" id="panel-pi" role="tabpanel" aria-labelledby="tab-pi" hidden>
-          <div class="code-head"><strong>Raspberry Pi 5 — same loop, swapped seams</strong> <button class="copy-btn" data-copy="code-pi">Copy</button></div>
-<pre><code id="code-pi"># Pi port keeps the four seams: capture / pose / speak / llm
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt && pip install -e .
-cp .env.example .env   # set REPCOACH_LLM_MODE, POSE_MODEL_PATH
-
-# synthetic gate (no camera needed)
+          <div class="code-head"><strong>Other platforms — not tested</strong> <button class="copy-btn" data-copy="code-pi">Copy</button></div>
+<pre><code id="code-pi"># Capture, pose, speech and the LLM client sit behind interfaces so other platforms could be supported;
+# only Windows has been tested; a Raspberry Pi port wasn't completed.
+# The synthetic gate below is Windows-tested; other platforms would need validation.
 python scripts/smoke_session.py --synthetic --frames 30 --headless
-
-# live camera when hardware is present
-python main.py --display
-# --source clip.mp4 still works; same JSONL logs in logs/</code></pre>
+# --source clip.mp4 still works where supported; same JSONL logs in logs/</code></pre>
         </div>
 
         <div class="code-card">
