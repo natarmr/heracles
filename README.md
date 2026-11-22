@@ -5,7 +5,7 @@
 > ![demo placeholder](site/demo.gif)  
 > *Add `site/demo.mp4` (or `site/demo.gif` for the README) — a real squat set with the HUD overlay. Autoplaying muted loop on the project page at `site/index.html`. No stock footage.*
 
-**Status:** Milestones 0–5 complete — headless and windowed coaching loop runs on Windows/Python 3.12 with mock or live LLM. 45 tests pass. Site is at `site/index.html` (single file, no build). Control server and Pi port are next.
+**Status:** Milestones 0–10 complete — headless and windowed coaching loop runs on Windows/Python 3.12 with mock or live LLM. 110 tests pass. Site is at `site/index.html` (single file, no build). See `docs/HANDOFF.md`.
 
 **Links:** [Project page](site/index.html) · [Plan](PLAN.md) · [Devlog](docs/DEVLOG.md) · [Blog notes](docs/BLOG_NOTES.md) · [Milestone 5](docs/MILESTONE5.md) · [Handoff](docs/HANDOFF.md)
 
@@ -145,7 +145,7 @@ scripts/
   smoke_tts.py          # verify speaker impls without blocking
   smoke_session.py      # milestone-5 hard gate: synthetic headless E2E
   summarize_logs.py     # turn logs/*.jsonl into a readable summary
-tests/          # 45 tests: angles · metrics · reps · runtime · session · CLI
+tests/          # 110 tests: angles · metrics · reps · runtime · session · CLI · server · video1 · Kimi guard · graceful retry · alerts
 docs/
   DEVLOG.md     # timestamped build story (decisions, problems, fixes, numbers)
   BLOG_NOTES.md # numbers, quotes, clips, draft outline
@@ -189,7 +189,7 @@ Auth: set `REPCOACH_SERVER_TOKEN` in your shell before the demo (e.g. PowerShell
 
 ```powershell
 python -m pytest -q
-# 79 passed (9 angles + 5 metrics + 9 reps + 9 runtime + 7 session + 6 CLI + 3 server + 3 video1)
+# 110 passed (9 angles + 5 metrics + 9 reps + 9 runtime + 7 session + 6 CLI + 3 server + 3 video1 + 11 Kimi guard + 17 graceful retry + 2 alerts)
 ```
 
 Pytest is the only verification (no CI/lint/typecheck/lockfile). `pyproject.toml` sets `addopts = -q`.
