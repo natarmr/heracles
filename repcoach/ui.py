@@ -224,7 +224,8 @@ class HUD:
         import numpy as np
 
         h, w = frame.shape[:2]
-        sc = THEME.scale(h)
+        is_demo = bool(s.get("demo", False))
+        sc = THEME.big_scale(h) if is_demo else THEME.scale(h)
         now = time.perf_counter()
 
         # track rep flash + tempo history
@@ -252,7 +253,6 @@ class HUD:
             self._cue_anim_t = now
         self._last_cue_text = cue_text
 
-        is_demo = bool(s.get("demo", False))
         # --- skeleton ---
         landmarks = s["landmarks"]
         has_person = bool(landmarks) and len(landmarks) == 33
@@ -270,12 +270,13 @@ class HUD:
 
         if has_person:
             self._draw_skeleton(frame, landmarks, skel_color, sc)
-            self._draw_angle_arcs(frame, landmarks, s, sc)
+            self._draw_angle_arcs(frame, landmarks, s, sc, demo=is_demo)
+            self._draw_depth_bar(frame, s, form_score, sc, demo=is_demo)
         else:
             self._draw_no_person(frame, sc)
 
-        # --- rep counter + form ring ---
-        self._draw_rep_counter(frame, rep_count, form_score, s["phase"], sc, now)
+        # --- rep counter + form ring (big in demo for 2-3m viewing) ---
+        self._draw_rep_counter(frame, rep_count, form_score, s["phase"], sc, now, demo=is_demo)
 
         # --- local fault alerts (immediate, no LLM) ---
         alerts = s.get("alerts") or []
@@ -283,7 +284,7 @@ class HUD:
             self._draw_alerts(frame, alerts, sc, demo=is_demo)
 
         # --- cue caption (LOCAL vs AI COACH in demo) ---
-        self._draw_cue(frame, cue_text, s["cue_state"], sc, now, demo=is_demo)
+        self._draw_cue(frame, cue_text, s["cue_state"], sc, now, demo=is_demo, form_score=form_score)
 
         # --- latency strip (bottom) — mode badge LIVE/MOCK/DEGRADED ---
         self._draw_latency_strip(frame, s, sc, demo=is_demo)
@@ -349,7 +350,14 @@ class HUD:
             cv2.circle(frame, (x, y), rad, (255, 255, 255), -1, cv2.LINE_AA)
             cv2.circle(frame, (x, y), rad, color, 1, cv2.LINE_AA)
 
-    def _draw_angle_arcs(self, frame, landmarks, s, sc: float):
+    def _draw_angle_arcs(self, frame, landmarks, s, sc: float, demo: bool = False):
+        return self._draw_angle_arcs_impl(frame, landmarks, s, sc, demo=demo)
+
+    def _draw_angle_arcs_with_demo(self, frame, landmarks, s, sc: float, demo: bool = False):
+        # legacy alias
+        return self._draw_angle_arcs_impl(frame, landmarks, s, sc, demo=demo)
+
+    def _draw_angle_arcs_impl(self, frame, landmarks, s, sc: float, demo: bool = False):
         import cv2
         import math
 
@@ -359,28 +367,43 @@ class HUD:
             lm = landmarks[idx]
             return (_clamp01(float(lm.x)) * w, _clamp01(float(lm.y)) * h)
 
-        # Knee arcs
+        # Collect knee angles for both sides, pick deepest (smallest angle = most flexion)
+        knee_angles: list[tuple[float, int, int]] = []  # (angle, cx, cy)
         for side, (a, b, c) in enumerate(KNEE_JOINTS):
             try:
                 ax, ay = lm_xy(a)
                 bx, by = lm_xy(b)
                 cx, cy = lm_xy(c)
                 ang = self._angle_between(ax, ay, bx, by, cx, cy)
-                self._arc_with_label(frame, int(bx), int(by), ang, sc, is_knee=True)
+                knee_angles.append((ang, int(bx), int(by)))
             except Exception:
                 continue
-        # Hip arcs - offset slightly
-        for side, (a, b, c) in enumerate(HIP_JOINTS):
+        # Also consider precomputed knee_angle from HudState if available (single value)
+        # If we have it and no per-side computed, use it near first knee
+        if not knee_angles and s.get("knee_angle") is not None:
             try:
-                ax, ay = lm_xy(a)
-                bx, by = lm_xy(b)
-                cx, cy = lm_xy(c)
-                ang = self._angle_between(ax, ay, bx, by, cx, cy)
-                self._arc_with_label(frame, int(bx), int(by), ang, sc, is_knee=False)
+                ang = float(s["knee_angle"])
+                # place near center knee
+                cx, cy = lm_xy(25)
+                knee_angles.append((ang, int(cx), int(cy)))
             except Exception:
-                continue
-        # Also draw direct label if HUD provided precomputed knee/hip
-        # (already drawn per joint; no extra)
+                pass
+
+        if not knee_angles:
+            return
+        # Show only the worst/deepest knee (smallest angle) to reduce clutter
+        knee_angles.sort(key=lambda x: x[0])
+        best_ang, best_cx, best_cy = knee_angles[0]
+        # In demo, slightly larger label
+        self._arc_with_label(frame, best_cx, best_cy, best_ang, sc * (1.25 if demo else 1.0), is_knee=True)
+        # Hip: hidden in demo to declutter; in non-demo show only one faint secondary if needed
+        if not demo and len(knee_angles) == 2:
+            # Optionally show hip only when visibly different — skip for clean HUD
+            pass
+
+    # keep old name alias for tests that might call it
+    def _draw_angle_arcs_old(self, frame, landmarks, s, sc: float):
+        return self._draw_angle_arcs_impl(frame, landmarks, s, sc, demo=False)
 
     def _angle_between(self, ax, ay, bx, by, cx, cy) -> float:
         bax, bay = ax - bx, ay - by
@@ -416,13 +439,67 @@ class HUD:
         cv2.rectangle(frame, (lx - pad, ly - th2 - pad), (lx + tw + pad, ly + pad), (90, 90, 100), 1, cv2.LINE_AA)
         cv2.putText(frame, txt, (lx, ly), cv2.FONT_HERSHEY_SIMPLEX, fs, (245, 245, 245), th, cv2.LINE_AA)
 
-    def _draw_rep_counter(self, frame, rep_count: int, form_score, phase: str, sc: float, now: float):
+    def _draw_depth_bar(self, frame, s: dict, form_score, sc: float, demo: bool = False):
+        """Vertical depth bar on left edge: 0% standing (180deg) -> 100% deep (~70deg)."""
         import cv2
         h, w = frame.shape[:2]
-        # position: top-left card
-        card_w = int(150 * sc)
-        card_h = int(96 * sc)
+        # Estimate depth pct from knee_angle or form_score
+        pct = None
+        ka = s.get("knee_angle")
+        if ka is not None:
+            try:
+                pct = max(0.0, min(1.0, (180.0 - float(ka)) / (180.0 - 70.0)))
+            except Exception:
+                pct = None
+        if pct is None and form_score is not None:
+            try:
+                pct = max(0.0, min(1.0, float(form_score) / 100.0))
+            except Exception:
+                pct = None
+        if pct is None:
+            pct = 0.0
+        # Phase tint
+        phase = s.get("phase", "standing")
+        # Geometry: thin bar left of rep card, full height minus top/bottom
+        bar_w = int((10 if demo else 7) * sc)
+        bar_h = int(140 * sc) if demo else int(110 * sc)
+        x0 = int(6 * sc)
+        y0 = int(120 * sc) if demo else int(116 * sc)
+        # Clamp to not overlap latency strip
+        max_y1 = h - int(44 * sc)
+        y1 = min(y0 + bar_h, max_y1)
+        bar_h = y1 - y0
+        if bar_h < 10:
+            return
+        # Track
+        cv2.rectangle(frame, (x0, y0), (x0 + bar_w, y1), THEME.depth_track, -1, cv2.LINE_AA)
+        cv2.rectangle(frame, (x0, y0), (x0 + bar_w, y1), THEME.grid, 1, cv2.LINE_AA)
+        # Fill from bottom
+        fill_h = int(bar_h * pct)
+        if fill_h > 0:
+            col = THEME.form_color(form_score)
+            # Phase color hint: bottom = success tint
+            cv2.rectangle(frame, (x0, y1 - fill_h), (x0 + bar_w, y1), col, -1, cv2.LINE_AA)
+        # Target line at ~78% (approx parallel thigh ~90deg knee ≈ depth target)
+        target_pct = 0.78
+        ty = y1 - int(bar_h * target_pct)
+        cv2.line(frame, (x0 - int(2*sc), ty), (x0 + bar_w + int(2*sc), ty), (255, 255, 255), max(1, int(1.2*sc)), cv2.LINE_AA)
+        # Small DEPTH label
+        label = "DEPTH"
+        fsl = 0.24 * sc
+        (twl, _), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, fsl, 1)
+        cv2.putText(frame, label, (x0 + (bar_w - twl)//2, y0 - int(4*sc)), cv2.FONT_HERSHEY_SIMPLEX, fsl, THEME.text_dim, 1, cv2.LINE_AA)
+
+    def _draw_rep_counter(self, frame, rep_count: int, form_score, phase: str, sc: float, now: float, demo: bool = False):
+        import cv2
+        h, w = frame.shape[:2]
+        # position: top-left card — larger in demo for 2-3m viewing
+        card_w = int(176 * sc) if demo else int(150 * sc)
+        card_h = int(108 * sc) if demo else int(96 * sc)
         x0, y0 = int(12 * sc), int(12 * sc)
+        # In demo with depth bar present, shift card right to avoid overlap
+        if demo:
+            x0 = int(24 * sc)
         # flash
         flashing = now < self._flash_until
         flash_t = max(0.0, 1 - (self._flash_until - now) / 0.45) if flashing else 1.0
@@ -444,25 +521,26 @@ class HUD:
         # progress arc
         score = 0 if form_score is None else max(0, min(100, float(form_score)))
         col = THEME.form_color(score)
+        icon, status_label = THEME.form_status(score if form_score is not None else None)
         if score > 0:
             ang = 360 * score / 100.0
             cv2.ellipse(frame, (cx, cy), (rad, rad), -90, 0, ang, col, thick, cv2.LINE_AA)
-        # score text inside ring
-        txt_s = f"{score:.0f}"
-        fs = 0.52 * sc
+        # score text inside ring — icon + number
+        txt_s = f"{icon} {score:.0f}"
+        fs = 0.46 * sc
         th = max(1, int(1.4 * sc))
         (tw, th2), _ = cv2.getTextSize(txt_s, cv2.FONT_HERSHEY_SIMPLEX, fs, th)
         cv2.putText(frame, txt_s, (cx - tw // 2, cy + th2 // 2), cv2.FONT_HERSHEY_SIMPLEX, fs, (255, 255, 255), th, cv2.LINE_AA)
-        # small label
-        lbl = "FORM"
-        fs2 = 0.28 * sc
+        # small label with status (a11y not color-only)
+        lbl = f"FORM {status_label}"
+        fs2 = 0.24 * sc
         (tw2, _), _ = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, fs2, 1)
-        cv2.putText(frame, lbl, (cx - tw2 // 2, cy + rad + int(12 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fs2, THEME.text_dim, 1, cv2.LINE_AA)
+        cv2.putText(frame, lbl, (cx - tw2 // 2, cy + rad + int(12 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fs2, col, 1, cv2.LINE_AA)
 
         # rep number (large)
         # animate scale on flash
         scale_boost = 0.18 * math.sin(flash_t * math.pi) if flashing else 0.0
-        fs_rep = (1.35 + scale_boost) * sc
+        fs_rep = (1.55 + scale_boost) * sc if demo else (1.35 + scale_boost) * sc
         rep_txt = str(rep_count)
         th_rep = max(2, int(2.2 * sc))
         (twr, thr), _ = cv2.getTextSize(rep_txt, cv2.FONT_HERSHEY_SIMPLEX, fs_rep, th_rep)
@@ -474,11 +552,11 @@ class HUD:
         cv2.putText(frame, rep_txt, (rx, ry), cv2.FONT_HERSHEY_SIMPLEX, fs_rep, (255, 255, 255), th_rep, cv2.LINE_AA)
         # label
         lab = "REPS"
-        fsl = 0.34 * sc
+        fsl = 0.38 * sc if demo else 0.34 * sc
         cv2.putText(frame, lab, (rx, y0 + int(18 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fsl, THEME.text_secondary, 1, cv2.LINE_AA)
         # phase
         phase_txt = phase.upper()
-        fsp = 0.30 * sc
+        fsp = 0.32 * sc if demo else 0.30 * sc
         phase_col = THEME.text_secondary
         if phase == "bottom":
             phase_col = THEME.warning
@@ -503,7 +581,7 @@ class HUD:
         cv2.putText(frame, sub, ((w - tw2)//2, y + int(40*sc)), cv2.FONT_HERSHEY_SIMPLEX, fs2, (200, 210, 45), 2, cv2.LINE_AA)
         return frame
 
-    def _draw_cue(self, frame, cue_text: str, cue_state: str, sc: float, now: float, demo: bool = False):
+    def _draw_cue(self, frame, cue_text: str, cue_state: str, sc: float, now: float, demo: bool = False, form_score=None):
         import cv2
         h, w = frame.shape[:2]
         if cue_state == "idle" and not cue_text:
@@ -529,25 +607,26 @@ class HUD:
             return
 
         # wrap/truncate for width
-        max_w = w - int(24 * sc)
-        fs = 0.52 * sc
-        th = max(1, int(1.6 * sc))
+        max_w = w - int(32 * sc)
+        fs = (0.68 * sc) if demo else 0.52 * sc
+        th = max(1, int(1.8 * sc) if demo else int(1.6 * sc))
         # bold feel: draw twice or thicker
         # auto-shrink if too wide
         (tw, th2), _ = cv2.getTextSize(display, cv2.FONT_HERSHEY_SIMPLEX, fs, th)
-        while tw > max_w and fs > 0.30 * sc:
-            fs -= 0.04 * sc
+        min_fs = 0.42 * sc if demo else 0.30 * sc
+        while tw > max_w and fs > min_fs:
+            fs -= 0.05 * sc
             (tw, th2), _ = cv2.getTextSize(display, cv2.FONT_HERSHEY_SIMPLEX, fs, th)
 
         source_label = ""
         if demo:
             source_label = "AI COACH" if cue_text else ""
         # pill bg
-        pad_x, pad_y = int(14 * sc), int(8 * sc)
+        pad_x, pad_y = (int(18 * sc), int(10 * sc)) if demo else (int(14 * sc), int(8 * sc))
         pill_w = tw + pad_x * 2
         pill_h = th2 + pad_y * 2
         x0 = (w - pill_w) // 2
-        y0 = h - int(56 * sc) - pill_h + y_off
+        y0 = h - int(64 * sc) - pill_h + y_off if demo else h - int(56 * sc) - pill_h + y_off
         y0 = max(int(110 * sc), y0)  # don't overlap rep card
         # draw pill — solid
         cv2.rectangle(frame, (x0, y0), (x0 + pill_w, y0 + pill_h), (22, 22, 26), -1, cv2.LINE_AA)
@@ -557,7 +636,7 @@ class HUD:
         cv2.putText(frame, display, (x0 + pad_x, y0 + pill_h - pad_y - 2), cv2.FONT_HERSHEY_SIMPLEX, fs, col, th, cv2.LINE_AA)
 
         lbl = source_label if (demo and source_label) else "COACH"
-        fsl = 0.28 * sc
+        fsl = 0.32 * sc if demo else 0.28 * sc
         (twl, _), _ = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, fsl, 1)
         cv2.putText(frame, lbl, (x0 + (pill_w - twl) // 2, y0 - int(6 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fsl, THEME.text_dim, 1, cv2.LINE_AA)
 
@@ -606,7 +685,16 @@ class HUD:
                 bx1 = dx1
 
 
-        # metrics
+        # metrics — in demo show minimal (badge + fps only), hide dev numbers
+        if demo:
+            # demo: keep strip clean, only badge + degraded + fps; no TTFT/TOTAL/Tok/s clutter
+            # fps tiny right already below, just sparkline minimal
+            self._draw_sparkline(frame, int(w - int(72 * sc)), y0 + int(4 * sc), int(64 * sc), strip_h - int(8 * sc), self._latency_hist, THEME.accent, sc)
+            fsl = 0.28 * sc
+            fps_txt = f"{s['fps']:.0f} FPS"
+            (twf, _), _ = cv2.getTextSize(fps_txt, cv2.FONT_HERSHEY_SIMPLEX, fsl, 1)
+            cv2.putText(frame, fps_txt, (w - twf - int(8 * sc), y0 - int(6 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fsl, THEME.text_dim, 1, cv2.LINE_AA)
+            return
         x = bx1 + int(14 * sc)
         fsv = 0.34 * sc
         fsl = 0.28 * sc

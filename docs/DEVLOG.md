@@ -701,5 +701,22 @@ TODO (Gate 6 video1): keep regression as 3 counted vs 4 labeled (last rep incomp
 
 **Commit:** on `feat/m8` (this entry). Keep mock only, 0.6s hold, no live burst. `.tools/python -m pytest -q` green.
 
+---
+
+## 2026-11-23T00:12:00+05:30 — HUD big-mode + depth bar + palette fix (feat/m9)
+
+**Goal.** Make HUD readable at 2-3 m workout distance and declutter overlapping numbers. Requested as "how to improve UI" then approved to proceed.
+
+**Problem.** Rep number was the only element big enough at distance. Four floating angle pills (knee+hip both sides) fought the skeleton. FORM ring was color-only (fails ~8% red-green). Latency strip showed dev numbers (TTFT/TOTAL/tok/s/HUD ms/sparkline) even in demo video. Accent BGR(200,210,45) was yellow-green, indistinguishable from success green and badge_mock on video.
+
+**Fix (owned: `repcoach/ui_theme.py`, `repcoach/ui.py`, `site/index.html`):**
+- `ui_theme.py`: accent → BGR(235,175,35) distinct cyan-blue (was 200,210,45 yellow-green), badge_mock kept teal (200,205,55) so LIVE green / MOCK teal / accent cyan are distinct; added `depth_track`/`depth_fill`, `big_scale(h)=scale*1.35` for demo, `form_status(score)→(icon,label)` ✓/!/✕ + DEPTH OK/SHALLOW/LOW for a11y (not color-only).
+- `ui.py`: `_render_frame` picks `big_scale` when demo, adds `_draw_depth_bar` (vertical left-edge bar 0% standing 180° → 100% deep 70°, fill in form_color with target line at 78%), `_draw_angle_arcs` now shows single deepest knee (smallest angle) instead of 4 pills (hip hidden, demo 1.25× larger), `_draw_rep_counter` demo card 176×108 (was 150×96) + rep font 1.55sc + status label FORM ✓/! /✕ colored, `_draw_cue` demo pill larger (0.68sc, 18/10 pad, y -64sc), `_draw_latency_strip` demo mode hides TTFT/TOTAL/tok/s metrics — badge+DEGRADED+fps+sparkline only (clean video).
+- `site/index.html`: video fallback no longer uses `fetch(HEAD)` (fails on file://) — rely on `loadeddata`/`error` + `load()` only; added `.lat-bars` CSS and mock TTFT/Total median vs worst bar chart (solid median, dashed worst) injected via JS from latency.json.
+
+**Verification.** `\.tools\python\python.exe -m pytest -q` → **110 passed** unchanged. `scripts/ui_demo.py --bench` 60 frames 1280x720 avg 1.43 ms (was 3.39 ms) PASS (<5 ms); 300 frames avg 1.68 ms PASS. `scripts/ui_demo.py --mp4 demo_hud_new.mp4` wrote 90 frames 1280x720. Demo strip and demo cue verified larger, single angle label, depth bar visible left edge.
+
+**Commit:** on `feat/m9` (this entry). No contract change, no live burst, Pi portable (stdlib+cv2 only).
+
 
 

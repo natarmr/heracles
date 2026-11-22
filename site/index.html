@@ -213,6 +213,12 @@ td:last-child, th:last-child{text-align:right}
 .pending{color:var(--muted-2); font-style:italic}
 .note{font-size:12px; color:var(--muted); margin-top:10px; line-height:1.5}
 .note strong{color:var(--text)}
+.lat-bars{display:flex; gap:6px; align-items:end; height:36px; margin:10px 0 4px}
+.lat-bars i{display:block; flex:1; border-radius:6px 6px 2px 2px; min-width:8px; border:1px solid var(--border)}
+.lat-bars i.median{background:var(--accent)}
+.lat-bars i.worst{background:color-mix(in srgb, var(--accent) 45%, var(--surface)); border-style:dashed}
+.lat-bars i.live{background:#137a36}
+.lat-bars-label{display:flex; justify-content:space-between; font-size:10px; color:var(--muted-2); letter-spacing:.04em; text-transform:uppercase}
 
 /* ——— how to run ——— */
 .run-grid{display:grid; grid-template-columns:1fr 1fr; gap:16px}
@@ -257,7 +263,7 @@ hr.soft{border:none; border-top:1px solid var(--border); margin:18px 0}
       <a href="#how">How it works</a>
       <a href="#latency">Latency</a>
       <a href="#run">Run it</a>
-      <a href="https://github.com" aria-label="GitHub repository">GitHub</a>
+      <a href="https://github.com" aria-label="GitHub repository (add repo URL)">GitHub</a>
       <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle theme" title="Toggle light / dark">
         <span aria-hidden="true" id="themeIcon">◐</span>
       </button>
@@ -655,29 +661,19 @@ python scripts/summarize_logs.py               # readable summary of logs/*.json
   });
 })();
 
-// demo video: hide fallback if video loads
+// demo video: hide fallback if video loads — file:// safe (no fetch HEAD)
 (function(){
   const v=document.getElementById('demoVideo');
   const fb=document.getElementById('demoFallback');
-  const src=document.getElementById('demoSource');
   if(!v||!fb) return;
   function showFallback(show){
     fb.style.display = show ? 'block' : 'none';
     v.style.display = show ? 'none' : 'block';
   }
-  // try to load; if 404/error, keep fallback
   v.addEventListener('loadeddata', ()=> showFallback(false));
   v.addEventListener('error', ()=> showFallback(true));
-  // probe: if src 404, error fires; otherwise loadeddata hides fallback
-  // start hidden video, visible fallback until proven playable
   showFallback(true);
-  // trigger load
-  try{ v.load(); }catch(e){}
-  // if no src file, fetch check
-  fetch(src.getAttribute('src'), {method:'HEAD'}).then(r=>{
-    if(r.ok) { showFallback(false); v.play().catch(()=>{}); }
-    else showFallback(true);
-  }).catch(()=> showFallback(true));
+  try{ v.load(); v.play().catch(()=>{}); }catch(e){}
 })();
 
 // tabs
@@ -734,7 +730,18 @@ document.querySelectorAll('.copy-btn').forEach(b=>{
         + '<tr><td>TTFT</td><td class="mono-num">'+fmt(mock.ttft_ms.median,'ms')+'</td><td class="mono-num">'+fmt(mock.ttft_ms.worst,'ms')+'</td><td class="mono-num">'+fmt(mock.ttft_ms.p95,'ms')+'</td></tr>'
         + '<tr><td>Total</td><td class="mono-num">'+fmt(mock.total_ms.median,'ms')+'</td><td class="mono-num">'+fmt(mock.total_ms.worst,'ms')+'</td><td class="mono-num">'+fmt(mock.total_ms.p95,'ms')+'</td></tr>'
         + '<tr><td>tok/s</td><td class="mono-num">'+fmt(mock.toks_per_sec.median,'tok')+'</td><td class="mono-num">'+fmt(mock.toks_per_sec.worst,'tok')+'</td><td class="mono-num">'+fmt(mock.toks_per_sec.p95,'tok')+'</td></tr>';
-      mockNote.innerHTML = '<strong>'+mock.label+'</strong> — '+mock.machine+'. Tokens '+mock.tokens_per_cue.min+'–'+mock.tokens_per_cue.max+' per cue (ceil(chars/4) estimate). Worst tok/s = min (lowest rate).';
+      // mini bars: median vs worst (worst is dashed)
+      const bars = (()=>{
+        const maxV = Math.max(mock.ttft_ms.median, mock.ttft_ms.worst, mock.total_ms.median, mock.total_ms.worst) || 1;
+        const h = v=> Math.max(6, Math.round(36 * (v/maxV)));
+        return '<div class="lat-bars" aria-hidden="true" title="TTFT median/worst · Total median/worst">'
+          +'<i class="median" style="height:'+h(mock.ttft_ms.median)+'px" title="TTFT median '+fmt(mock.ttft_ms.median,'ms')+'"></i>'
+          +'<i class="worst" style="height:'+h(mock.ttft_ms.worst)+'px" title="TTFT worst '+fmt(mock.ttft_ms.worst,'ms')+'"></i>'
+          +'<i class="median" style="height:'+h(mock.total_ms.median)+'px" title="Total median '+fmt(mock.total_ms.median,'ms')+'"></i>'
+          +'<i class="worst" style="height:'+h(mock.total_ms.worst)+'px" title="Total worst '+fmt(mock.total_ms.worst,'ms')+'"></i>'
+          +'</div><div class="lat-bars-label"><span>TTFT med / worst</span><span>Total med / worst</span></div>';
+      })();
+      mockNote.innerHTML = bars + '<strong>'+mock.label+'</strong> — '+mock.machine+'. Tokens '+mock.tokens_per_cue.min+'–'+mock.tokens_per_cue.max+' per cue (ceil(chars/4) estimate). Worst tok/s = min (lowest rate).';
     } else {
       mockBadge.textContent='pending';
       setPending(mockBody);
