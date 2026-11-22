@@ -70,11 +70,10 @@ Tokens are `ceil(chars/4)` estimates, not tokenizer output. `tok/s` worst = min.
 |---|---|---|---|
 | Mock TTFT | 2026-11-21T21:02Z, `n=10`, offline mock, Win Py3.12 | median 30.50 ms, worst 58.20 ms | `DEVLOG` 21:02Z; `logs/*.jsonl` |
 | Mock total | same | median 88.62 ms, worst 140.23 ms | same |
-| Mock tok/s | same | median 111.71, worst 64.18 | same |
-| Synthetic session | 30 frames, 1 rep, mock | TTFT 30.22 ms, total 97.04 ms, 113.35 tok/s | `DEVLOG` 14:38Z |
+| Synthetic session | 30 frames, 1 rep, mock | TTFT 30.22 ms, total 97.04 ms (n=1, 30 frames) | `DEVLOG` 14:38Z |
 | Demo median (mock) | logs 2026-11-22, n=39 successes | median TTFT 30.4 ms, mode mock | `compare.load_real_latency_stats` |
-| **Live Kimi** | 2026-11-22T15:57+05:30, model `moonshotai-kimi-k3.1-pro-trial`, streaming, `timeout=5.0`, 16 tries | **2 successes**: TTFT **4371.9 ms** (12 tok, 2.74 tok/s) + **8875.9 ms** (9 tok, 1.0 tok/s); **14 failures**: 13×429 + 1 timeout | `DEVLOG` 15:57Z; `logs/*.jsonl` error records |
-| **Live Kimi probe** | 2026-11-22T23:10Z, same model, single `kimi_probe` cue, `max_tokens 128` `reasoning low` | **1 success**: TTFT **4426 ms** / total **4470 ms** / **2.5 tok/s** (11 tok est); heavy 429s before | `logs/kimi_probe.jsonl` (redacted) |
+| **Live Kimi** | 2026-11-22T15:57+05:30, model `moonshotai-kimi-k3.1-pro-trial`, streaming, `timeout=5.0`, 16 tries, n=2 | **2 successes**: TTFT **4371.9 ms** (total 4374.7 ms) + **8875.9 ms** (total 8884.5 ms); **14 failures**: 13×429 + 1 timeout | `DEVLOG` 15:57Z; `logs/*.jsonl` error records |
+| **Live Kimi probe** | 2026-11-22T23:10Z, same model, single `kimi_probe` cue, `max_tokens 128` `reasoning low`, n=1 | **1 success (n=1)**: TTFT **4426 ms / total 4470 ms** (11 tok est); heavy 429s before | `logs/kimi_probe.jsonl` (redacted) |
 | **Real clip video1** | 2026-11-22T23:59Z, `videos/video1.mp4` 681f 22.7s 1280×720 30fps | **678/681 pose 99.5%**, **3 counted vs 4 labeled** (last incomplete at frame 681), **0 false alerts** after fix (was 313); alert rule 38°/4-frame/bottom-gated/18-hold; true positives synthetic only (55° fires once) | `DEVLOG` 23:59Z; `takes/review_clip.mp4`; `tests/test_alerts.py` |
 | Pose | MediaPipe 1.2.3 Tasks, 5×640×480 gradient, CPU | 30.8 FPS, mean 32.42 ms, 0 detections | `DEVLOG` 21:06Z |
 | Camera | cam 0, 10 frames, 640×480, 30 FPS nominal | median 31.7 FPS, mean 67.04 ms, worst 426.50 ms (warm-up) | `DEVLOG` 21:08Z |
