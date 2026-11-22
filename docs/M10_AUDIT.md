@@ -165,7 +165,7 @@ No style rewrite.
 ## Decisions for M11 (per your 01:46 message)
 
 - **License:** MIT, year 2026, holder `<TBD — you will tell name>`. Add `LICENSE` + `NOTICE/CREDITS` listing third-party licenses (MediaPipe Apache 2.0, `pose_landmarker_lite.task` Google, `pyttsx3` LGPL, `Inter`/`JetBrains Mono` OFL, `OpenCV` Apache 2.0, `FastAPI` MIT) — mark unverified [CHECK] where needed. *Not added in this review turn (reviewer only).*
-- Final demo video after Pi port (milestone 12), placeholders in `SUBMISSION.md` + posts, keep laptop demo as fallback. Tag `v1.0-laptop` after merging `feat/m10` → `master`.
+- Final demo video after Pi port (not completed, out of scope for submission), placeholders in `SUBMISSION.md` + posts, keep laptop demo as fallback. Tag `v1.0-laptop` after merging `feat/m10` → `master`.
 - You post all content; drafts remain drafts.
 - Submission format/deadline unknown — leave blanks, list in `GONOGO.md` (to be created, not in this turn).
 

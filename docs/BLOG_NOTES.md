@@ -121,7 +121,7 @@ Template for future entries:
 1. **Hook** — the cue has to arrive before the next rep; that's a latency budget,
    not a UX nicety. Show the HUD numbers up front.
 2. **The constraint** — webcam + local pose + remote fast LLM; Windows first,
-   Raspberry Pi later; secrets in env only.
+   only Windows has been tested; a Raspberry Pi port wasn't completed; secrets in env only.
 3. **Hour 0** — start the repo and the clock; why I commit before I build.
 4. **Interfaces as a portability seam** — capture / pose / speak / llm; four small
    ABCs that let me develop offline with no camera and no API key.

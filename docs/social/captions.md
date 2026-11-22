@@ -2,7 +2,7 @@
 
 > All three keep the literal `SIMULATED +Nms delay (not a real provider)` label.
 > No vote-asking, no engagement tricks. Every claim traceable.
-> Clip: `demo.mp4` from `scripts/make_demo.py --clip clip.mp4 --delay-ms 2500 --out demo.mp4` (or synthetic fallback). Verify N, median, n, date before posting.
+> Final demo is laptop take `takes/take_2.mp4` (live Kimi, 681f, instant local alerts + AI coach layer, Kimi cues 1.42 s & 3.26 s on that take, n=1 each, 2026-11-22T18:18Z, Kimi intermittently unavailable 2/16+1/1). Clip: `demo.mp4` from `scripts/make_demo.py --clip clip.mp4 --delay-ms 2500 --out demo.mp4` (or synthetic fallback) is old simulated split-screen; final laptop take is the submission demo. Verify N, median, n, date before posting.
 
 ## Option A — short + honest (for X / Reels / Shorts)
 

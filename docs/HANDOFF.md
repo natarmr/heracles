@@ -5,7 +5,7 @@ First file to read for a fresh agent. Re-verified **2026-11-22T22:16 IST** on `f
 ## Project in 5 lines
 1. Webcam/video → local MediaPipe pose → rep counting → per-rep features → LLM cue ≤10 words, spoken. HUD shows TTFT/tok/s — speed is the feature.
 2. Mock LLM is fast (TTFT ~30 ms); live Kimi via Cerebras is ~30-60× slower and heavily rate-limited (see TIMING.md) — honest demo uses mock.
-3. Windows/Python 3.12 + `.\.tools\python\python.exe` (fallback when venv owner missing); Pi 5 via same 4 seams.
+3. Windows/Python 3.12 + `.\.tools\python\python.exe` (fallback when venv owner missing); only Windows has been tested; a Raspberry Pi port wasn't completed; capture, pose, speech and LLM client sit behind interfaces so other platforms could be supported.
 4. Control server `Heracles/server.py` is real (localhost 127.0.0.1, `REPCOACH_SERVER_TOKEN` env, single session, 401/409, `POST /start|/stop`, `GET /status|/summary|/snapshot`), skill at `openclaw/skills/Heracles/SKILL.md`.
 5. Demo goal: `main.py --source camera --llm mock|live --record-state states.jsonl` with HUD, preflight, and one-command launcher `scripts/run_demo.ps1`.
 

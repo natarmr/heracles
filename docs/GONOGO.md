@@ -1,6 +1,6 @@
 # Go / No-Go — Heracles submission (M11)
 
-**Branch:** `feat/m10` `a2607a5` → `ce38f64` + `46e2b1f` (LICENSE) + `149763e` (OPENCLAW_EVIDENCE) + current (110 tests). `master` is `7630cf1` (Gate7 merge) — `feat/m10` is 23 commits ahead. `HANDOFF.md` still says feat/m8. Tag `v1.0-laptop` is placeholder until after Pi port (milestone 12); do not tag until merged and tests green.
+**Branch:** `feat/m10` `a2607a5` → `ce38f64` + `46e2b1f` (LICENSE) + `149763e` (OPENCLAW_EVIDENCE) + current (110 tests). `master` is `7630cf1` (Gate7 merge) — `feat/m10` is 23 commits ahead. `HANDOFF.md` still says feat/m8. Tag `v1.0-laptop` is placeholder until after Pi port (not completed, out of scope for submission); do not tag until merged and tests green.
 
 ## Submission requirements (as known from AGENTS.md + hackathon notes)
 
@@ -15,7 +15,7 @@
 | Secrets not committed, .gitignore covers .env/logs/takes/models/*.mp4 | GO with caveat | `git check-ignore` passes, `git ls-files` no `.env`/`videos/*.mp4`/`takes/*.mp4`, largest tracked `DEVLOG.md` 85k, `banner.png` 52k — but history on `origin/feat/m9` still has `logs/kimi_probe.jsonl` before `64d8802` (redacted) | **Caveat:** history rewrite proposed `filter-repo` before public master push |
 | LICENSE + NOTICE | GO with caveat | `LICENSE` MIT 2026 holder `<TBD>` placeholder, `NOTICE.md` lists MediaPipe Apache 2.0, pose model, pyttsx3 [CHECK], fonts OFL, etc. | Fill holder name you will tell |
 | Blog / social drafts not auto-posted | GO | `docs/blog/post.md` + `docs/social/*` headers “Never post” | You post |
-| Demo video | **PLACEHOLDER** | `takes/review_clip.mp4` 681f laptop fallback exists locally (gitignored), `site/demo.mp4` missing | Final video after Pi port (milestone 12); keep placeholder links in `SUBMISSION.md` |
+| Demo video | **PLACEHOLDER** | `takes/review_clip.mp4` 681f laptop fallback exists locally (gitignored), `site/demo.mp4` missing | Final video after Pi port (not completed, out of scope for submission); keep placeholder links in `SUBMISSION.md` |
 | Submission format / deadline | **UNKNOWN** | Not yet announced — leave blanks in `SUBMISSION.md` checklist | **You fill** |
 
 ## Verdict
@@ -27,7 +27,7 @@
 4. Fill submission form fields + deadline when announced (blanks in `SUBMISSION.md` checklist).
 5. Update `docs/HANDOFF.md` / `AGENTS.md` stale 45 tests / feat/m8 at merge.
 
-After your confirmation: merge `feat/m10` → `master`, re-run `pytest -q` + `preflight.py`, tag `v1.0-laptop`, report tag/commit. Do not start Pi port (milestone 12) until you say.
+After your confirmation: merge `feat/m10` → `master`, re-run `pytest -q` + `preflight.py`, tag `v1.0-laptop`, report tag/commit. Do not start Pi port (not completed, out of scope for submission) until you say.
 
 ## Branches & merge order (proposed, not yet merged)
 
