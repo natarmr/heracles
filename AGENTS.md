@@ -22,7 +22,7 @@ Scaffold-only hackathon repo. Read `PLAN.md` before changing code.
 - Redaction trap: never add a bare `token` or `auth` alternative to `_SECRET_KEY_PATTERN` in `metrics.py` — it matches our own `tokens`/`tokens_per_sec` keys and silently replaces measurements with `[REDACTED]`. Regression test: `tests/test_metrics.py`.
 - If `summarize_logs.py` raises `ValueError: could not convert string to float: '[REDACTED]'`, the log was written by the old regex; delete `logs/` and re-run the smoke script.
 - Latency semantics: for rate metrics (tok/s) worst = min, not max. Token counts are `ceil(chars/4)` estimates, not tokenizer output — don't report them as exact.
-- Mock LLM baseline (10 streams): TTFT median 30.5 ms, total median 88.6 ms. The real Cerebras/Kimi endpoint has never been measured; no key is configured.
+- Mock LLM baseline (10 streams): TTFT median 30.5 ms, total median 88.6 ms. Real Cerebras/Kimi measured 2026-11-22: TTFT 4371.9 / 8875.9 ms on two successful calls; 14 others failed with 429/timeouts. `.env` now has mode=live, model `moonshotai-kimi-k3.1-pro-trial`, key in `REPCOACH_LLM_API_KEY`. Never print its value. Live path is not demo-ready on latency.
 
 ## Harness handoff
 - First file for a fresh agent: `docs/HANDOFF.md` — verified repo state, commands, measurements, open questions.

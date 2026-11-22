@@ -124,15 +124,15 @@ Root:
 
 **Benchmark artefact, fixed**: synthetic capture mean 86.34 ms → 0.40 ms after moving the numpy import out of the frame loop.
 
-**REAL Kimi/Cerebras latency has NOT been measured yet.** No key is configured; the table above is a mock baseline only.
+**REAL Kimi/Cerebras latency — measured 2026-11-22T15:57+05:30.** Key configured, model `moonshotai-kimi-k3.1-pro-trial` (confirmed via `/v1/models`). Two successful streams: TTFT **4371.9 ms** and **8875.9 ms**, total 4374.7 / 8884.5 ms, 2.74 / 1.0 tok/s. The other 14 attempts failed (mostly `429 RateLimitError`, one `APITimeoutError`). This is ~30-60x the mock baseline and fails the "cue before the next rep" budget. The mock table above is a control group, not a live result.
 
 ## Next steps in order
 
-1. **Real latency measurement** (needs **you**: API key + confirm endpoint/model). Put key in `.env`, set `REPCOACH_LLM_MODE=live`, run `.\.venv\Scripts\python.exe scripts/smoke_llm_latency.py --n 10`. Replace the mock numbers in DEVLOG/BLOG_NOTES.
+1. **Real latency measurement — DONE (2026-11-22T15:57+05:30).** Live endpoint measured; results above and in DEVLOG/BLOG_NOTES. Next decision is product-level: the trial Kimi model is too slow and rate-limited for a live demo, so either accept a different model or keep mock for the hackathon demo.
 2. **Record a squat clip and run pose on it** (needs **you**: clip/camera). `python scripts/smoke_pose.py --source clip.mp4` — get real detection rate and joint angles.
 3. **Tune thresholds** (no user needed): `down_deg`, `up_deg`, `min_dwell`, `alpha` in `RepCounter`; use `tests/test_reps.py` as regression.
 4. **TTS threading** (no user needed): make `say()` non-blocking before the loop uses it.
-5. **Milestone 5: wire `main.py`** (needs **you**: explicit go-ahead). Capture → pose → angles → reps → coach → LLM → speaker → HUD → JSONL.
+5. **Milestone 5: wire `main.py` — DONE.** End-to-end loop, `SessionRunner`, synthetic smoke, CLI tests and headless verification are committed (`8395a86`, `f6d26aa`, `ae500b2`); suite is 45 passed.
 
 ## Working agreements
 
@@ -146,7 +146,7 @@ Root:
 
 ## Open questions and risks to confirm
 
-1. Is "Kimi served by Cerebras" the real endpoint? `REPCOACH_LLM_BASE_URL` and `REPCOACH_LLM_MODEL` are assumptions only; a 401/404 here changes only `.env`, not code.
+1. **Resolved:** the Cerebras endpoint works with the configured key; the real Kimi model ID is `moonshotai-kimi-k3.1-pro-trial` (not the old `kimi-instruct` guess). It responds but is slow and heavily rate-limited.
 2. Who supplies the squat clip, and is recording a webcam session acceptable? No video is committed (`.gitignore` covers it).
 3. Are the current thresholds (down 125°, up 160°, min-dwell 3, alpha 0.4, min-depth 45°) plausible for real footage? They were only exercised synthetically.
 4. Should the FastAPI control server (milestone 6) be pulled forward for OpenClaw integration, or stay after the live loop?

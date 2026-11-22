@@ -55,6 +55,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--n", type=int, default=10, help="number of streams")
     parser.add_argument("--no-log", action="store_true", help="skip JSONL logging")
+    parser.add_argument(
+        "--pause", type=float, default=0.0,
+        help="seconds to wait between calls (useful when the endpoint rate-limits)",
+    )
     args = parser.parse_args()
 
     settings = Settings.from_env()
@@ -72,8 +76,29 @@ def main() -> int:
     ttfts: list[float] = []
     totals: list[float] = []
     rates: list[float] = []
+    failures = 0
     for index in range(1, args.n + 1):
-        ttft, total, tokens, rate, text = one_run(client, PROMPT)
+        try:
+            ttft, total, tokens, rate, text = one_run(client, PROMPT)
+        except Exception as exc:
+            # A rate limit or transport error is a measurement too: record it
+            # and keep going instead of losing the whole run's statistics.
+            failures += 1
+            print(f"{index:>3}  {'ERROR':>9}  {type(exc).__name__}: {exc}")
+            if logger is not None:
+                logger.log_llm_call(
+                    index,
+                    prompt_chars=len(PROMPT),
+                    ttft_ms=0,
+                    total_ms=0,
+                    tokens=0,
+                    cue="",
+                    model=client.name,
+                    error=f"{type(exc).__name__}: {exc}",
+                )
+            if args.pause > 0:
+                time.sleep(args.pause)
+            continue
         ttfts.append(ttft)
         totals.append(total)
         rates.append(rate)
@@ -88,6 +113,8 @@ def main() -> int:
                 cue=text,
                 model=client.name,
             )
+        if args.pause > 0:
+            time.sleep(args.pause)
 
     def show(label: str, stats: Stats, higher_is_better: bool = False) -> None:
         worst = stats.min if higher_is_better else stats.max
@@ -95,12 +122,16 @@ def main() -> int:
         print(f"{label:<22} median={stats.median:8.2f}  {kind}={worst:8.2f}  p95={stats.p95:8.2f}")
 
     print("-" * 68)
-    show("time to first token", Stats.from_values(ttfts))
-    show("total latency", Stats.from_values(totals))
-    show("tokens / second", Stats.from_values(rates), higher_is_better=True)
+    print(f"successful={len(ttfts)}  failed={failures}")
+    if ttfts:
+        show("time to first token", Stats.from_values(ttfts))
+        show("total latency", Stats.from_values(totals))
+        show("tokens / second", Stats.from_values(rates), higher_is_better=True)
+    else:
+        print("no successful streams; no latency statistics")
     if logger is not None:
         print(f"logged to: {logger.path}")
-    return 0
+    return 0 if failures == 0 else 1
 
 
 if __name__ == "__main__":

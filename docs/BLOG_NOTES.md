@@ -15,8 +15,23 @@ Token counts are `ceil(chars/4)` estimates (9-11 tokens/cue).
 - tok/s: **median 111.71, worst 64.18** (min is worst for a rate), p95 119.91
 
 Two samples had ~20-28 ms extra TTFT — scheduler jitter, not a code path.
-**Still need the real Cerebras/Kimi numbers.** That is the headline measurement
-and should replace this table once a key is configured.
+Kept as the offline control group; the real Cerebras/Kimi numbers are below and
+are the ones that matter.
+
+### Live Kimi via Cerebras — 2026-11-22T15:57:00+05:30
+Real key, `https://api.cerebras.ai/v1`, model `moonshotai-kimi-k3.1-pro-trial`,
+streaming, Windows/Python 3.12, `timeout=5.0s`. Only **two of 16 attempts
+succeeded**; the rest were `429 RateLimitError` (high traffic) or one
+`APITimeoutError`. Successful samples:
+
+- TTFT: **4371.9 ms and 8875.9 ms** (median of the two ≈ 6.6 s)
+- total: **4374.7 ms and 8884.5 ms**
+- tok/s: **2.74 and 1.0** (12 and 9 estimated tokens)
+
+That is ~30-60x the mock TTFT and destroys the "cue before the next rep" premise.
+The headline honest line: the offline mock is fast enough; the real endpoint is
+not, at least on this trial model under this rate limit. Do not present the
+mock table as live performance.
 
 ### Pose inference — 2026-11-21T21:06:00Z
 MediaPipe 1.2.3 Tasks API, `pose_landmarker_lite.task`, synthetic 640x480 frames,
@@ -50,6 +65,8 @@ Template for future entries:
   `>=0.10.14`, which technically included the thing that broke it."
 - "Median 30 ms to first token, worst 58 ms. The worst number is the one that
   decides whether the cue lands before the next rep."
+- "The mock answered in 30 ms. The real endpoint answered in 4.4 seconds —
+  and then started returning 429s. That gap is the whole product risk."
 
 ## Surprising bugs / dead ends
 
@@ -75,6 +92,16 @@ Template for future entries:
    `max` as worst for every metric; for a rate, `min` is worst. Numbers weren't
    wrong, the label was — a nice reminder that higher-is-better metrics invert
    the summary.
+
+5. **The key was in the model field (2026-11-22T15:57Z).** A real Cerebras key
+   was pasted into `REPCOACH_LLM_MODEL` while `REPCOACH_LLM_API_KEY` stayed empty
+   and mode stayed `mock`. Nothing in the app changed, which was the clue:
+   config was valid but never selected. Fix: move the value, set mode `live`,
+   verify with `/v1/models`, and never echo the key in output.
+
+6. **One 429 lost an entire measurement run.** The latency smoke script aborted
+   on the first rate-limit error. Now it records the error as a terminal LLM
+   record, keeps going and reports success/failure counts.
 
 ## Screenshots / clips worth capturing
 

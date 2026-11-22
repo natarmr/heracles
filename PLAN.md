@@ -122,7 +122,7 @@ its implementation and verification follow `docs/MILESTONE5.md`.
 | MediaPipe API drift on Python 3.12 | Blocks pose entirely — **hit during scaffolding**: `mediapipe>=0.10.14` resolved to 1.2.3, which removed `mp.solutions` | Runtime API detection (legacy `solutions` vs Tasks `PoseLandmarker`); `REPCOACH_POSE_MODEL_PATH` for the `.task` bundle; `smoke_pose.py` isolates the check and SKIPs with guidance. Python 3.11 remains a fallback. |
 | No webcam on this machine | Can't validate capture | `--source` video mode; `smoke_camera.py` reports cleanly when no device exists. |
 | Cerebras/Kimi endpoint or model name differs from assumption | LLM calls 401/404 | All three values env-driven; mock mode works offline; log redacted error metadata only. |
-| API TTFT too slow for "before next rep" | Core value prop fails | Measure TTFT honestly in smoke test; if > ~1s, shorten prompt / consider cached few-shot cues. Mock baseline: 30.5 ms median TTFT; real endpoint still unmeasured. |
+| API TTFT too slow for "before next rep" | Core value prop fails | **Risk realised 2026-11-22:** live Kimi TTFT was 4.4–8.9 s on two successes; 14/16 calls failed with 429/timeouts. Mock baseline remains 30.5 ms. Mitigation now requires a product decision: different model, shorter prompt, cached cues, or mock-only demo. |
 | `pyttsx3` blocking the loop on `say()` | Adds perceived latency | Call TTS on a worker thread; `null` speaker for measurement runs. |
 | Secrets leaking into logs or DEVLOG | Security / blog embarrassment | Redaction helper in `metrics.py`; `.env` gitignored; no raw env dumps. |
 | Over-counting reps from noisy angles | Wrong stats -> bad cues | Smoothing + hysteresis + min-dwell, exercised by synthetic tests. |
@@ -132,8 +132,9 @@ its implementation and verification follow `docs/MILESTONE5.md`.
 
 1. **LLM transport**: OpenAI-compatible streaming chat completions at
    `REPCOACH_LLM_BASE_URL` (default `https://api.cerebras.ai/v1`), model
-   `REPCOACH_LLM_MODEL`, key `REPCOACH_LLM_API_KEY`. If the real Kimi-on-Cerebras
-   path differs, only `.env` changes — no code change.
+   `REPCOACH_LLM_MODEL`, key `REPCOACH_LLM_API_KEY`. Verified 2026-11-22:
+   the real Kimi model ID is `moonshotai-kimi-k3.1-pro-trial`; the old
+   `kimi-instruct` guess was wrong. Only `.env` changed — no code change.
 2. **Prompt/cue contract**: we send a compact JSON feature pack and ask for one
    short imperative sentence; client truncates to 10 words as a hard guard.
 3. **TTS**: `pyttsx3` on Windows (SAPI voices already installed); a `null`

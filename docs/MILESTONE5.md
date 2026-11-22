@@ -81,3 +81,13 @@ not needed for automated verification.
   webcam window is opened by the isolated development agent.
 - Real-person detection accuracy, real TTS audibility, live Cerebras/Kimi latency,
   and real-camera FPS remain named blockers until actually observed.
+
+## Step 6 status — 2026-11-22T15:57:02+05:30
+
+The live endpoint **was** exercised: 16 attempted streams against
+`moonshotai-kimi-k3.1-pro-trial`, two successes (TTFT 4371.9 ms and 8875.9 ms)
+and 14 failures (mostly `429 RateLimitError`, one `APITimeoutError`). This is a
+real measurement, not a claim of success: the latency budget fails and the demo
+is **not** ready on the live path. Steps 1-5 remain complete and verified (45
+tests, headless smoke, clean logs). Real clip accuracy and TTS audibility are
+still unmeasured.

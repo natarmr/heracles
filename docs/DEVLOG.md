@@ -320,3 +320,39 @@ documented rule for undelivered late work; changing it is a separate decision,
 not part of this verification. Real clip accuracy, real TTS audibility and live
 Cerebras/Kimi latency remain the demo blockers.
 
+---
+
+## 2026-11-22T15:57:02+05:30 — Live Cerebras/Kimi latency finally measured
+
+**Config bug found.** The key was pasted into `REPCOACH_LLM_MODEL`, while
+`REPCOACH_LLM_API_KEY` was empty and `REPCOACH_LLM_MODE` was still `mock`. That
+is why nothing changed: the app kept using the offline mock client and took the
+"model" name to be the key string. `.env` was corrected in place (mode `live`,
+key in the key field, model `moonshotai-kimi-k3.1-pro-trial`) without printing
+the value. A `GET /v1/models` call with that key listed three options:
+`moonshotai-kimi-k3.1-pro-trial`, `gpt-oss-120b` and `qwen-3.8-27b`. The first
+is the Kimi model this project assumed and is now the configured model.
+
+**Measurement.** `scripts/smoke_llm_latency.py --n 10` made one successful call:
+**TTFT 8875.9 ms, total 8884.5 ms, 9 tokens, 1.0 tok/s**, then died on a `429
+RateLimitError`. A second run with `--n 6 --pause 5` got **one success: TTFT
+4371.9 ms, total 4374.7 ms, 12 tokens, 2.74 tok/s**, one `APITimeoutError` and
+four more 429s. So the honest live result is roughly **4.4–8.9 s TTFT** on the
+two successful samples, with heavy rate limiting. This is **30–60x the mock
+baseline (30.5 ms)** and blows the "cue before the next rep" budget entirely.
+The `openai` client's `timeout=5.0` did not cap the slower call; TTFT must be
+treated as an observed sample, not a guaranteed bound.
+
+**Fix to the measurement tool.** One 429 used to abort the whole run and lose
+the statistics. The smoke script now catches per-call errors, logs a terminal
+LLM record with the error, continues, prints a success/failure count and exits
+1 if any call failed. Added `--pause` for polite spacing between calls.
+
+**Redaction verified.** A scan of all 15 `logs/*.jsonl` files found the
+credential value in none of them; `summarize_logs.py` still exits 0.
+
+**Conclusion.** The live endpoint is reachable and returns valid short cues,
+but it is not demo-ready: latency is far above the product budget and the trial
+model rate-limits aggressively. Do not present mock numbers as live results.
+Real squat-clip counting accuracy and real TTS audibility are still unmeasured.
+
