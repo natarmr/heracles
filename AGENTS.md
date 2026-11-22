@@ -10,7 +10,8 @@ Scaffold-only hackathon repo. Read `PLAN.md` before changing code.
 
 ## Commands (verified)
 - No `python` on PATH on this Windows box. Use `py -3.12` or `.\.venv\Scripts\python.exe`; the venv already has all deps installed. Alternatively activate it with `.\.venv\Scripts\Activate.ps1` (may need `Set-ExecutionPolicy -Scope Process Bypass` once).
-- No CI, lint, typecheck or lockfile. Verification = `python -m pytest -q` (22 tests) plus smoke scripts. `pyproject.toml` already sets `addopts = -q`.
+- Fallback runner: if the venv is unusable in an isolated Windows account, use the gitignored repo-local `.\.tools\python\python.exe` (embedded Python 3.12.10, pytest 9.2.0). The executable is inside the `python\` folder — it is NOT at `.tools\python.exe`. Both runners passed the full suite on 2026-11-22.
+- No CI, lint, typecheck or lockfile. Verification = `python -m pytest -q` (38 tests: 9 angles + 5 metrics + 9 reps + 8 runtime + 7 session) plus smoke scripts. `pyproject.toml` already sets `addopts = -q`.
 - Focused tests: `python -m pytest tests/test_reps.py -q`, or `python -m pytest tests/test_reps.py::test_full_squat_counts_exactly_one_rep -q`.
 - Run scripts from the repo root: `python scripts/smoke_camera.py --synthetic --frames 20`, `python scripts/smoke_pose.py --synthetic --frames 5`, `python scripts/smoke_llm_latency.py --n 10`, `python scripts/smoke_tts.py --speaker null`, `python scripts/summarize_logs.py`.
 - `smoke_llm_latency.py` appends redacted JSONL to `logs/` (relative to cwd); `--no-log` disables it. `--source` overrides `.env` on main and camera scripts.

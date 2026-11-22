@@ -248,3 +248,38 @@ separate so an audio cancellation cannot create a duplicate inference record.
 The asynchronous tests use bounded fake timing, not actual Cerebras latency.
 No real video, camera frame or audio output has yet been tested.
 
+---
+
+## 2026-11-22T13:59:20+05:30 — Runner confusion resolved; milestone-5 verification refreshed
+
+**Problem reported.** A second agent said it could not rerun the suite: the venv
+was said to point at another Windows account's missing Python, and the expected
+repo-local runner was said to be missing at `.tools\python.exe`. Its 38-pass
+result was therefore documented but not freshly reverified in that attempt.
+
+**Investigation and fix.** In this environment (`ramra`) `.venv\pyvenv.cfg`
+points at `C:\Users\ramra\AppData\Local\Programs\Python\Python312`, which exists,
+and `.\.venv\Scripts\python.exe -m pytest -q` passes all 38 tests. The private
+gitignored runner exists too — its executable is `.tools\python\python.exe`
+(embedded Python 3.12.10, pytest 9.2.0), not `.tools\python.exe`. The blocker
+appears specific to the isolated account the other agent used, plus a wrong
+runner path; no environment change was needed here. `AGENTS.md` now records both
+working runners and the correct path so this confusion does not recur.
+
+**Fresh evidence.** Both `.\.venv\Scripts\python.exe` and `.tools\python\python.exe`
+ran `python -m pytest -q` to 38 passed (9 angles + 5 metrics + 9 reps + 8 runtime
++ 7 session). A headless synthetic end-to-end run
+(`main.py --synthetic --frames 20 --speaker null --mock`) exited 0 with status
+`ok`, 20 frames, 1 rep, 1 cue and 87.14 FPS; `summarize_logs.py` read the new
+JSONL without warnings and no secret values appeared in it.
+
+**Open observation (not fixed here).** That synthetic session's terminal LLM
+record was marked `cancelled` / `superseded_or_shutdown_before_delivery` even
+though a complete cue with TTFT, total time and tokens was generated and printed.
+The integration owner should confirm whether a completed-but-undelivered
+generation should log `generated` instead of `cancelled`; no code was changed.
+
+**Still not measured.** Real squat-clip counting accuracy, real TTS audibility
+and live Cerebras/Kimi latency remain blockers. `scripts/smoke_session.py` and
+end-to-end CLI tests are still absent; this entry does not claim they exist.
+
