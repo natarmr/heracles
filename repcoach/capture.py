@@ -87,8 +87,10 @@ class OpenCVCapture(Capture):
 class SyntheticCapture(Capture):
     """Deterministic gradient frames — no camera, no file, no dependencies."""
 
-    def __init__(self, width: int = 640, height: int = 480, frames: int = 90, fps: int = 30) -> None:
+    def __init__(self, width: int = 640, height: int = 480, frames: int | None = 90, fps: int = 30) -> None:
         self.width, self.height = width, height
+        # ``None`` is an intentionally endless source for webcam-like tests;
+        # finite smoke runs pass an explicit frame count.
         self._frames = frames
         self._fps = fps
         self._index = 0
@@ -101,12 +103,12 @@ class SyntheticCapture(Capture):
         self._np = np
 
     def read(self) -> Any | None:
-        if self._index >= self._frames:
+        if self._frames is not None and self._index >= self._frames:
             return None
         self._index += 1
         np = self._np
         if np is None:  # pragma: no cover
-            return None
+            raise CameraUnavailable("numpy is required for synthetic frames")
         row = (self._index * 4) % 255
         frame = np.zeros((self.height, self.width, 3), dtype=np.uint8)
         frame[:, :, 0] = row
@@ -122,7 +124,8 @@ class SyntheticCapture(Capture):
         return self.width, self.height
 
     def release(self) -> None:
-        self._index = self._frames
+        if self._frames is not None:
+            self._index = self._frames
 
 
 def create_capture(settings: Settings, source_override: str | None = None) -> Capture:

@@ -82,7 +82,7 @@ class RepSession:
         settings: Settings,
         counter: RepCounter | None = None,
         coach: Coach | None = None,
-        clock: Callable[[], float] = time.monotonic,
+        clock: Callable[[], float] = time.perf_counter,
     ) -> None:
         self.settings = settings
         self.counter = counter if counter is not None else RepCounter()

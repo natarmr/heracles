@@ -162,6 +162,10 @@ class SessionLogger:
             }
         )
 
+    def log_event(self, event_type: str, **fields: Any) -> None:
+        """Write a non-secret lifecycle/speech event through the same redactor."""
+        self._write({"type": event_type, **fields})
+
     def log_llm_call(
         self,
         rep_index: int,
