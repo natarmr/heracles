@@ -17,7 +17,7 @@ Repo state verified 2026-11-22 for planning (no runs in this step):
 - HEAD `3b74be4`, clean for tracked files; untracked harness-only:
   `IDENTITY.md`, `SOUL.md`, `USER.md`, `memory/` — never commit.
 - `docs/MILESTONE678.txt` present as new brief (untracked until committed).
-- Modules: `repcoach/` has `angles`, `reps`, `config`, `metrics`, `capture`,
+- Modules: `Heracles/` has `angles`, `reps`, `config`, `metrics`, `capture`,
   `pose`, `llm`, `speak`, `coach` (partial), `session`, `runtime`, `runner`,
   `ui` (minimal), `server` (stub), `__init__`.
 - Tests: 45 (9 angles + 5 metrics + 9 reps + 9 runtime + 7 session + 6 CLI).
@@ -43,7 +43,7 @@ Global rules for execution (from brief, restated as checklist):
 - [ ] DEVLOG entry per decision/bug/measurement/plan change (ISO). BLOG_NOTES
   for quotes/numbers/clip ideas with captions.
 - [ ] Ask before changing scope, public interfaces, or new
-  `repcoach/contract.py`.
+  `Heracles/contract.py`.
 
 Runner note (AGENTS.md): `.\.venv\Scripts\python.exe` is broken on the
 `A2-E8` account (points at missing `ramra` Python). Use
@@ -86,8 +86,8 @@ Work:
 Files likely touched:
 
 - `scripts/smoke_llm_latency.py` (prompt shape, overhead timer, reasoning flag)
-- `repcoach/coach.py` (empty/long/non-English guards if missing)
-- `repcoach/llm.py` (only if retry/timeout needed for measurement; keep minimal)
+- `Heracles/coach.py` (empty/long/non-English guards if missing)
+- `Heracles/llm.py` (only if retry/timeout needed for measurement; keep minimal)
 - `tests/test_coach.py` (new) — cap, empty, over-long, non-English
 - `docs/DEVLOG.md`, `docs/BLOG_NOTES.md`
 
@@ -117,7 +117,7 @@ Proposed commits:
 3. Tests: `tests/test_runtime.py` additions for late-cue policy; summarizer
    must handle new `cancelled` reasons.
 
-Files: `docs/TIMING.md` (new), `repcoach/runtime.py` (only if policy gap),
+Files: `docs/TIMING.md` (new), `Heracles/runtime.py` (only if policy gap),
 `tests/test_runtime.py`, `docs/DEVLOG.md`.
 
 Proposed commit: `docs: add per-rep timing budget with live numbers and late-cue policy`
@@ -147,7 +147,7 @@ Work:
 
 Files:
 
-- `repcoach/reps.py` (threshold defaults only if justified by clips)
+- `Heracles/reps.py` (threshold defaults only if justified by clips)
 - `tests/data/*.json` (new, derived angles/metadata, tiny)
 - `tests/test_clips.py` (new)
 - `scripts/smoke_pose.py` (only if logging gaps found)
@@ -170,7 +170,7 @@ Proposed commits (per clip batch to keep log readable):
 3. Evaluate on fault clips from 6.3: per-clip cue list in DEVLOG. No medical
    claims; cues reference only measured stats (depth/tempo/drift/valid).
 
-Files: `repcoach/coach.py`, `repcoach/session.py` (history use only),
+Files: `Heracles/coach.py`, `Heracles/session.py` (history use only),
 `tests/test_coach.py`, `docs/DEVLOG.md`.
 
 Proposed commit: `feat: specific varied cues with cooldown and no-nag rule`
@@ -190,7 +190,7 @@ Proposed commit: `feat: specific varied cues with cooldown and no-nag rule`
 
 ## Milestone 7: OpenClaw integration
 
-Goal: drive RepCoach from chat, get summary back.
+Goal: drive Heracles from chat, get summary back.
 
 ### 7.1 Research first — STOP if undocumented
 
@@ -205,7 +205,7 @@ Files: `docs/OPENCLAW_INTEGRATION.md` (new only). No code.
 
 Proposed commit: `docs: document OpenClaw integration mechanism with CHECKs`
 
-### 7.2 Control server (`repcoach/server.py`, FastAPI, localhost-only)
+### 7.2 Control server (`Heracles/server.py`, FastAPI, localhost-only)
 
 Spec (from brief, frozen here unless user changes scope):
 
@@ -226,7 +226,7 @@ Tests: `tests/test_server.py` (new) with FastAPI `TestClient`, mock source +
 mock LLM. Cover start/stop/status/summary, busy-409, stop-idle, auth-401,
 strictness mapping.
 
-Files: `repcoach/server.py`, `tests/test_server.py`,
+Files: `Heracles/server.py`, `tests/test_server.py`,
 `docs/OPENCLAW_INTEGRATION.md` (endpoint table update),
 `docs/DEVLOG.md`.
 
@@ -265,9 +265,9 @@ Files: skill/tool file(s) per 7.1 (location TBD — do not guess; `[CHECK]`),
 
 ## Milestone 8: Polish and robustness
 
-### 8.1 HUD (`repcoach/ui.py`, new `repcoach/ui_theme.py`, contract-first)
+### 8.1 HUD (`Heracles/ui.py`, new `Heracles/ui_theme.py`, contract-first)
 
-- New `repcoach/contract.py` (or `repcoach/hud_state.py` — name frozen only
+- New `Heracles/contract.py` (or `Heracles/hud_state.py` — name frozen only
   after user OK since AGENTS.md requires ask before new public interfaces):
   `HudState` dataclass consumed by UI only.
 - Required HUD: glowing skeleton green→amber→red by form quality; knee/hip
@@ -297,8 +297,8 @@ crash/freeze; short-timeout retries so one slow call ≠ stall):
 - API timeout, 401, malformed stream, empty response
 - TTS failure, camera disconnect, person leaves mid-rep, clip ends mid-rep
 
-Files: `repcoach/runtime.py`, `repcoach/runner.py`, `repcoach/llm.py`
-(retry only), `repcoach/ui.py` (degraded badge), `tests/test_runtime.py` /
+Files: `Heracles/runtime.py`, `Heracles/runner.py`, `Heracles/llm.py`
+(retry only), `Heracles/ui.py` (degraded badge), `tests/test_runtime.py` /
 `tests/test_runner.py` (new if needed), `docs/DEVLOG.md`.
 
 Proposed commit: `feat: degrade gracefully on API/TTS/camera/person loss`

@@ -30,11 +30,11 @@ setx REPCOACH_SERVER_TOKEN "a-random-token-string"
 
 **Option 3 — gateway config (if you run OpenClaw as a service):** set the env in the service’s environment (e.g. systemd `Environment=` or Windows service env), then restart gateway.
 
-The skill (`openclaw/skills/repcoach/SKILL.md` and `~/.openclaw/plugin-skills/repcoach/SKILL.md`) reads `REPCOACH_SERVER_TOKEN` at runtime and sends `Authorization: Bearer $REPCOACH_SERVER_TOKEN`. If missing while server expects a token, the skill calls fail with:
+The skill (`openclaw/skills/Heracles/SKILL.md` and `~/.openclaw/plugin-skills/Heracles/SKILL.md`) reads `REPCOACH_SERVER_TOKEN` at runtime and sends `Authorization: Bearer $REPCOACH_SERVER_TOKEN`. If missing while server expects a token, the skill calls fail with:
 ```
 401 {"error":"unauthorized","detail":"invalid token"}
 ```
-and the skill should reply: **“RepCoach server token missing or wrong — set REPCOACH_SERVER_TOKEN in both the uvicorn and gateway shells (see DEMO_RUNBOOK).”** No value is ever written into SKILL.md or the repo.
+and the skill should reply: **“Heracles server token missing or wrong — set REPCOACH_SERVER_TOKEN in both the uvicorn and gateway shells (see DEMO_RUNBOOK).”** No value is ever written into SKILL.md or the repo.
 
 ## Preflight (do this first, every time)
 
@@ -57,7 +57,7 @@ $env:REPCOACH_SERVER_TOKEN="a-random-token-string"
 $env:REPCOACH_POSE_MODEL_PATH="models/pose_landmarker_lite.task"
 $env:REPCOACH_LLM_MODE="live"   # or "mock" for offline guarantee
 # ensure model/key are in .env (names only here); do not paste values
-.\.tools\python\python.exe -m uvicorn repcoach.server:create_app --factory --host 127.0.0.1 --port 8000 --log-level info
+.\.tools\python\python.exe -m uvicorn Heracles.server:create_app --factory --host 127.0.0.1 --port 8000 --log-level info
 # -> Uvicorn running on http://127.0.0.1:8000
 ```
 
@@ -65,7 +65,7 @@ Leave A running.
 
 ### Terminal B — chat control + run app live (mock-first, then live when you ask)
 
-Chat phrases (webchat direct, via the RepCoach skill at `~/.openclaw/plugin-skills/repcoach/SKILL.md`):
+Chat phrases (webchat direct, via the Heracles skill at `~/.openclaw/plugin-skills/Heracles/SKILL.md`):
 
 - `start a squat set, strict form` → `POST http://127.0.0.1:8000/start {"exercise":"squat","strictness":"strict","source":"mock"}` (or `"source":"camera"` for real camera)
 - `go easy on me` → `POST /start {"strictness":"easy"}`
@@ -99,8 +99,8 @@ See docs/DEMO_SHOTLIST.md for 20-sec structure and docs/OPENCLAW_CLIP.md for 10-
 
 ### HUD settings for recording (feat/m9 demo mode)
 
-- HUD is in `repcoach/ui.py` via `HudState` (mode badge `LIVE`/`MOCK`/`SIMULATED`, degraded pill when last LLM failed, <5 ms via `scripts/ui_demo.py --bench`)
-- Theme single-sourced at `repcoach/ui_theme.py` (accent, scale from window height — works 480p and 1080p)
+- HUD is in `Heracles/ui.py` via `HudState` (mode badge `LIVE`/`MOCK`/`SIMULATED`, degraded pill when last LLM failed, <5 ms via `scripts/ui_demo.py --bench`)
+- Theme single-sourced at `Heracles/ui_theme.py` (accent, scale from window height — works 480p and 1080p)
 - For screen recording on laptop: window 1280x720, good light, side-on hip height 1.5–2 m, 720p30 horizontal
 - Export 10-sec HUD clip for review without camera: `.\.tools\python\python.exe scripts/ui_demo.py --mp4 demo_hud.mp4 --frames 300` and ` --png-dir demo_frames`
 

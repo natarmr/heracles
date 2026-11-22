@@ -36,7 +36,7 @@ Squat form nudge / cue timing — not weight advice, not program, not medical. F
 
 **Body (markdown) — shared:**
 
-Hey — I built RepCoach for my garage setup because a cue that lands after the next rep is useless. It's a **form reminder, not medical advice** — it counts reps and nudges "knees out / chest tall / depth," it does not diagnose or prevent injury. See a pro for pain.
+Hey — I built Heracles for my garage setup because a cue that lands after the next rep is useless. It's a **form reminder, not medical advice** — it counts reps and nudges "knees out / chest tall / depth," it does not diagnose or prevent injury. See a pro for pain.
 
 **How it works in plain English:**
 

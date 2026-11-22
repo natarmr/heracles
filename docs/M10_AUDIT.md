@@ -1,8 +1,8 @@
-# M10 Audit — RepCoach (REVIEWER, not builder) — 2026-11-23 re-audit
+# M10 Audit — Heracles (REVIEWER, not builder) — 2026-11-23 re-audit
 
 Date: 2026-11-23 Asia/Calcutta, branch `feat/m10` (`ce38f64`), 110 tests (`.\.tools\python\python.exe -m pytest -q` → 110 passed 2026-11-23). `git status --short` clean except untracked `IDENTITY.md/SOUL.md/USER.md/memory/` (expected, not in index). `git status --ignored --short` shows `.env`, `.tools`, `logs/`, `models/`, `*.mp4`, `takes/` ignored. `git ls-files | grep logs/kimi_probe` now **untracked** after `64d8802` (but history still contains it — see §6). No secrets printed. Follow-up fixes through `ce38f64` are included (test counts made generic, wording local vs AI, limitations added).
 
-Method: read `AGENTS.md` (says milestones 0-4 done, 5 approved, .tools fallback), `docs/HANDOFF.md` (still says feat/m8 97 tests, stale), `README.md`, `site/index.html` + `site/data/latency.json` (probe n=1), `docs/blog/post.md` + `OUTLINE.md`, `docs/social/*`, `docs/assets/*` (SVG+PNG), `docs/DEVLOG.md` + `BLOG_NOTES.md`, `docs/TIMING.md`, `docs/OPENCLAW_INTEGRATION.md`, `repcoach/*`, `scripts/*`, logs (now untracked) + `logs/kimi_probe.jsonl` local redacted, `videos/video1.mp4` path only, git history `git log --all -p`.
+Method: read `AGENTS.md` (says milestones 0-4 done, 5 approved, .tools fallback), `docs/HANDOFF.md` (still says feat/m8 97 tests, stale), `README.md`, `site/index.html` + `site/data/latency.json` (probe n=1), `docs/blog/post.md` + `OUTLINE.md`, `docs/social/*`, `docs/assets/*` (SVG+PNG), `docs/DEVLOG.md` + `BLOG_NOTES.md`, `docs/TIMING.md`, `docs/OPENCLAW_INTEGRATION.md`, `Heracles/*`, `scripts/*`, logs (now untracked) + `logs/kimi_probe.jsonl` local redacted, `videos/video1.mp4` path only, git history `git log --all -p`.
 
 ---
 
@@ -33,7 +33,7 @@ Previous B2 (45 tests), B3 (README missing probe), B4 (wording local vs AI), pri
 | HUD avg 3.34 ms (SIMULATED) | `site/data/latency.json:video1.hud`, blog | `scripts/ui_demo.py --bench` SIMULATED 60f 1280×720 | **PASS** labeled SIMULATED |
 | Tests hard-coded | `README.md` now generic `tests pass (pytest -q)` + `tests:` generic, `site` pill `tests — run pytest -q` | `pytest -q` 110, no hard number to go stale | **PASS** (follow-up 3 fixed) |
 | “Instant” / “real-time” / “before next rep” now distinguished | `README` hero + `site` lead + `docs/blog/post.md` TL;DR + `captions.md` Option A now say local 0-frame vs AI ~4.4s n=1 | See §2 | **PASS** after follow-up 4 |
-| Backoff never counted as inference | `repcoach/runtime.py` backoff ‖ `generation_ms` + `docs/TIMING.md` note management `models.list` ~500 ms not inference | `runtime:_generate` | **PASS** |
+| Backoff never counted as inference | `Heracles/runtime.py` backoff ‖ `generation_ms` + `docs/TIMING.md` note management `models.list` ~500 ms not inference | `runtime:_generate` | **PASS** |
 
 > No “sub-second” live claim exists; lowest live is 4371 ms. No median from n=2 generalized — blog correctly says 2 points + probe n=1 do not make p95.
 
@@ -44,7 +44,7 @@ Previous B2 (45 tests), B3 (README missing probe), B4 (wording local vs AI), pri
 | README latency table | MOCK vs Live Kimi vs Live probe (n=1) separated, “not demo-ready”, “Do not present mock as live” | README:105-108 after follow-up 3 | **PASS** |
 | site `latency.json` | `mock`/`live.probe`/`video1` with `status: measured`, `n=1` on probe | file | **PASS** |
 | site `index.html` hero | Lead now says local 0-frame vs AI ~4.4s n=1 (follow-up 4), demo card fallback “Add site/demo.mp4” no false label | `site/index.html:281-285` | **PASS** |
-| HUD badge | `MOCK`/`LIVE`/`SIMULATED` + `DEGRADED` red pill | `repcoach/ui.py` | **PASS** |
+| HUD badge | `MOCK`/`LIVE`/`SIMULATED` + `DEGRADED` red pill | `Heracles/ui.py` | **PASS** |
 | Demo captions/social | Every caption keeps literal `SIMULATED +Nms delay (not a real provider)` | `docs/social/captions.md`, `x-thread.md` | **PASS** |
 | Blog demo description | Left `REAL MOCK` vs right `SIMULATED`, n=1 labeled | `docs/blog/post.md:56` | **PASS** |
 
@@ -55,17 +55,17 @@ Previous B2 (45 tests), B3 (README missing probe), B4 (wording local vs AI), pri
 | Medical/injury prevention | README Honest limitations + blog “Not a physiotherapist” + site limits + captions “Form reminder, not medical advice.” | **PASS** |
 | “Cerebras overloaded endpoint” | No such claim; error is `429 high traffic` + `x-should-retry:false`, no `rate-limit` headers — correctly “capacity, not our quota” | **PASS** |
 | Unverified OpenClaw/Cerebras features | `docs/OPENCLAW_INTEGRATION.md` marks skill via `system.run` curl as verified, [CHECK] for hosted docs — kept | **PASS** |
-| Model is only Kimi in product | `repcoach/config.py:is_kimi_model()` + `llm.py` guard refuses `gpt-oss`/`qwen`; `scripts/diag_models.py` header “diagnosis only” | **PASS** |
+| Model is only Kimi in product | `repcoach.config.py:is_kimi_model()` + `llm.py` guard refuses `gpt-oss`/`qwen`; `scripts/diag_models.py` header “diagnosis only” | **PASS** |
 | Kimi live limited to 3 successes, not generalized | Blog + README now say `n=1` for probe, not median | **PASS** |
 
 ## 4. Hackathon fit
 
 | Aspect | Evidence | Status |
 |--------|----------|--------|
-| OpenClaw usage shown | `openclaw/skills/repcoach/SKILL.md` repo + installed, `docs/OPENCLAW_INTEGRATION.md` research + Gate7 transcript (direct TestClient 70 ms/7 ms, honestly noted as not webchat), `README:OpenClaw control` 4 phrases + token name only | **PASS** |
+| OpenClaw usage shown | `openclaw/skills/Heracles/SKILL.md` repo + installed, `docs/OPENCLAW_INTEGRATION.md` research + Gate7 transcript (direct TestClient 70 ms/7 ms, honestly noted as not webchat), `README:OpenClaw control` 4 phrases + token name only | **PASS** |
 | Cerebras + Kimi explained | `site/data/latency.json: live.model/endpoint`, `docs/TIMING.md`, blog TL;DR now n=1 | **PASS** |
 | Public demo footage recorded with standard OpenClaw, not speed-patched build | **CANNOT VERIFY** — no demo footage committed (`takes/*.mp4` gitignored, `site/demo.mp4` missing). `takes/review_clip.mp4` is HUD re-render of `videos/video1.mp4` | **CANNOT VERIFY** |
-| Skill fail message for missing token | `openclaw/skills/repcoach/SKILL.md` + `docs/DEMO_RUNBOOK.md` both shells | **PASS** |
+| Skill fail message for missing token | `openclaw/skills/Heracles/SKILL.md` + `docs/DEMO_RUNBOOK.md` both shells | **PASS** |
 
 ## 5. Third-party material
 
@@ -90,7 +90,7 @@ Previous B2 (45 tests), B3 (README missing probe), B4 (wording local vs AI), pri
 
 | Check | Result | Status |
 |-------|--------|--------|
-| Architecture diagram matches code | `docs/assets/architecture.svg` `capture→pose(+angles)→reps→coach→llm→speak` + `config/metrics/logs/HUD/server` matches `repcoach/` + `main.py` | **PASS** |
+| Architecture diagram matches code | `docs/assets/architecture.svg` `capture→pose(+angles)→reps→coach→llm→speak` + `config/metrics/logs/HUD/server` matches `Heracles/` + `main.py` | **PASS** |
 | README quick start from clean checkout (fresh venv) | Tested `D:\tmp\heracles_clean` `file://D:/Code/workoutgrader` clone 2026-11-23: `py` launcher not found in isolated account (`where.exe` fail), so `py -3.12 -m venv` fails; `.tools` not in clone (gitignored) so fallback missing — README now says `py` + fallback at `.\.tools\python\python.exe` but clean clone has no `.tools`, needs manual python install. `pytest -q` 110 in original repo, `preflight` OK except camera FAIL (expected), `site/index.html` via `python -m http.server` renders latency.json correctly, via `file://` shows pending fallback (correct per JS catch) | **PASS** with note to document fallback copy step for isolated accounts |
 | Site opens locally, no broken links/placeholder | `site/index.html` self-contained, `fetch data/latency.json` pending fallback works; placeholder demo card honest | **PASS** |
 | Narrow viewport + a11y | `skip-link`, `aria-label`, headings h1→h2, contrast 15:1 | **PASS** |

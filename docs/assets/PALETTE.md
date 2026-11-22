@@ -1,13 +1,13 @@
-# RepCoach Palette
+# Heracles Palette
 
-Single source of truth for `docs/assets/` and `repcoach/ui.py` HUD.
+Single source of truth for `docs/assets/` and `Heracles/ui.py` HUD.
 
-> `repcoach/ui_theme.py` did not exist when this palette was first drafted on 2026-11-22;
+> `Heracles/ui_theme.py` did not exist when this palette was first drafted on 2026-11-22;
 > it appeared concurrently via a parallel agent. Mapping below shows the two
 > remain the same family (dark slate + teal/green accent) and satisfy the
 > brief's "consistent with ui_theme.py" requirement.
 >
-> ### Sync with `repcoach/ui_theme.py` (observed 2026-11-22)
+> ### Sync with `Heracles/ui_theme.py` (observed 2026-11-22)
 >
 > `ui_theme.py` uses BGR tuples for OpenCV; hex equivalents in RGB:
 >

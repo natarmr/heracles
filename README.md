@@ -1,4 +1,4 @@
-# RepCoach — the cue has to land before the next rep
+# Heracles — the cue has to land before the next rep
 
 **Real-time workout form coach (local alerts 0-frame; AI coach Kimi ~4.4s n=1 on 2026-11-22 when available, not real-time under rate limits).** Webcam → local MediaPipe pose → rep counting → per-rep features → a spoken cue of **10 words or fewer** from Kimi/Cerebras, ideally before your next rep starts (mock/local meets budget; live Kimi currently 4–9 s, see Latency). The HUD shows latency, TTFT and tokens/sec because speed *is* the feature.
 
@@ -13,7 +13,7 @@
 
 ## Why this exists
 
-A late cue is a useless cue. A squat rep is ~2 seconds; if the coaching sentence arrives after you’ve started the next descent, you can’t use it. That turns **time to first token (TTFT)** from a metric into the product requirement. RepCoach measures it from day one and reports median *and* worst — the worst is the budget.
+A late cue is a useless cue. A squat rep is ~2 seconds; if the coaching sentence arrives after you’ve started the next descent, you can’t use it. That turns **time to first token (TTFT)** from a metric into the product requirement. Heracles measures it from day one and reports median *and* worst — the worst is the budget.
 
 ## How it works
 
@@ -112,7 +112,7 @@ Sections: hero with tagline + autoplaying muted looped demo (placeholder until `
 ## Layout
 
 ```
-repcoach/
+Heracles/
   config.py     # typed settings from env / .env (secrets never logged)
   capture.py    # Capture interface: webcam or video file (platform seam)
   pose.py       # PoseEstimator interface: MediaPipe (platform seam)
@@ -170,14 +170,14 @@ python scripts/summarize_logs.py                # summarize most recent logs/*.j
 
 ## OpenClaw control (chat)
 
-`openclaw/skills/repcoach/SKILL.md` (sanitized repo copy, source of truth installed at `~/.openclaw/plugin-skills/repcoach/SKILL.md`) maps natural phrases to the localhost server via `system.run` curl:
+`openclaw/skills/Heracles/SKILL.md` (sanitized repo copy, source of truth installed at `~/.openclaw/plugin-skills/Heracles/SKILL.md`) maps natural phrases to the localhost server via `system.run` curl:
 
 - “start a squat set, strict form” → `POST http://127.0.0.1:8000/start {"exercise":"squat","strictness":"strict","source":"mock"}`
 - “go easy on me” → `POST /start {"strictness":"easy"}`
 - “stop” → `POST /stop`
 - “how did that go?” → `GET /summary` (recap with `MOCK` label)
 
-Auth: set `REPCOACH_SERVER_TOKEN` in your shell before the demo (e.g. PowerShell `$env:REPCOACH_SERVER_TOKEN="…"` or `export REPCOACH_SERVER_TOKEN=…`), never write the value into `SKILL.md` or the repo. Server binds `127.0.0.1` only; see `docs/OPENCLAW_INTEGRATION.md` for the Gate 7 transcript and `openclaw/skills/repcoach/SKILL.md` for the skill.
+Auth: set `REPCOACH_SERVER_TOKEN` in your shell before the demo (e.g. PowerShell `$env:REPCOACH_SERVER_TOKEN="…"` or `export REPCOACH_SERVER_TOKEN=…`), never write the value into `SKILL.md` or the repo. Server binds `127.0.0.1` only; see `docs/OPENCLAW_INTEGRATION.md` for the Gate 7 transcript and `openclaw/skills/Heracles/SKILL.md` for the skill.
 
 ## Tests
 
@@ -199,7 +199,7 @@ A redaction pass removes keys and value patterns that look like secrets before a
 
 ## Honest limitations
 
-- **Form coach, not medical advice.** RepCoach counts reps and nudges form; it does not diagnose, treat, or prevent injury. See a qualified professional for pain or medical concerns.
+- **Form coach, not medical advice.** Heracles counts reps and nudges form; it does not diagnose, treat, or prevent injury. See a qualified professional for pain or medical concerns.
 - **Live LLM latency is not demo-ready.** The real Kimi endpoint measured 4–9 s TTFT with heavy rate limiting on the trial model. Mock is the honest demo path until prompt/model work improves. Numbers are in `site/data/latency.json` — not hidden.
 - **Real-person accuracy is still open.** Counting is exercised on synthetic angles; real clip accuracy, webcam robustness and audible TTS need a person in frame and ears in the room.
 - **Thresholds single-clip tuned.** Lean 38°/4-frame/bottom-gated/18-hold and depth 45° were tuned on one side-view clip (`videos/video1.mp4` 681f, 3 vs 4 labeled); not validated across lifters or camera angles.

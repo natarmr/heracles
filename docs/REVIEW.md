@@ -1,9 +1,9 @@
-# REVIEW — RepCoach pre-demo audit
+# REVIEW — Heracles pre-demo audit
 
 **Date:** 2026-11-22T17:15+05:30 (Asia/Calcutta)  
 **Reviewer:** agent/review (read-only audit, no feature code)  
 **Scope:** branches `master`, `agent/assets`, `agent/blog`, `agent/social`, `agent/tests` vs `master`; files on disk `HEAD=agent/tests`.  
-**Inputs:** `AGENTS.md`, `docs/HANDOFF.md`, `PLAN.md`, `docs/MILESTONE678.md`, `repcoach/contract.py`, `repcoach/metrics.py`, `repcoach/compare.py`, `site/data/latency.json`, `site/index.html`, `scripts/*`, `tests/*`, `README.md`, `docs/RISKS.md`, `docs/DEVLOG.md`, `docs/BLOG_NOTES.md`, `.gitignore`, `git log --all -p`, `git diff --stat` per branch, `.\.tools\python\python.exe -m pytest -q`, `scripts/preflight.py`, `scripts/smoke_session.py`.  
+**Inputs:** `AGENTS.md`, `docs/HANDOFF.md`, `PLAN.md`, `docs/MILESTONE678.md`, `Heracles/contract.py`, `Heracles/metrics.py`, `Heracles/compare.py`, `site/data/latency.json`, `site/index.html`, `scripts/*`, `tests/*`, `README.md`, `docs/RISKS.md`, `docs/DEVLOG.md`, `docs/BLOG_NOTES.md`, `.gitignore`, `git log --all -p`, `git diff --stat` per branch, `.\.tools\python\python.exe -m pytest -q`, `scripts/preflight.py`, `scripts/smoke_session.py`.  
 **Policy:** never print secrets; `Settings.safe_dict()` only; fabricated numbers labeled `SIMULATED`; contract immutable; Windows+Pi portability.  
 **Verdict reading:** verdicts at top are blocking only; detail sections expand.
 
@@ -19,7 +19,7 @@
 1. Apply blocking fixes §1 (secret-scan artifact + redaction history note).
 2. Re-run `.\.tools\python\python.exe -m pytest -q` → expect 73 passed (agent/tests baseline; currently 73 on this branch).
 3. Re-run `.\.tools\python\python.exe scripts/preflight.py` (shows `[OK] Pose model`, `[OK] Env / keys`, `[OK] TTS null`, `[OK] API reachable`, `[FAIL] Camera` expected in headless — fallback `--synthetic --llm mock` must be on recording checklist) and `scripts/smoke_session.py --synthetic --frames 30 --headless` → `PASS: status=ok reps=1 llm_calls=1`.
-4. Regenerate `demo.mp4` from `scripts/make_demo.py` so left-side median/n/date trace to current `logs/*.jsonl` via `repcoach/compare.py:load_real_latency_stats()`.
+4. Regenerate `demo.mp4` from `scripts/make_demo.py` so left-side median/n/date trace to current `logs/*.jsonl` via `Heracles/compare.py:load_real_latency_stats()`.
 
 ---
 
@@ -28,14 +28,14 @@
 ### PASS — no key value committed
 
 - `.env` and `.env.*` are gitignored (` .gitignore:2-4`), `logs/` gitignored (` .gitignore:18`), `models/` gitignored (` .gitignore:21`), `*.mp4` gitignored (` .gitignore:24-30`). Verified `git ls-files` shows no `demo.mp4`, `demo2.mp4`, `demo_hud.mp4`, no `logs/session-*.jsonl`, no `models/pose_landmarker_lite.task` tracked.
-- `git log --all -p -- .env` returns no output; full `git log --all -p` (checked to `042f4af`) shows no `sk-`, `eyJ`, or `Bearer` value. Only pattern *definitions* in `repcoach/metrics.py:37-39` and config *names* in docs.
-- Grep of working tree for value-shaped patterns (`sk-`, `Bearer\s+[A-Za-z0-9]{12,}`, `eyJ...`) hits only `repcoach/metrics.py:37-39` (regex literals) — not a leak.
-- `scripts/preflight.py:53-70` and `repcoach/config.py:Settings.safe_dict()` correctly print env *names* and `llm_api_key: set (value not shown)`; verified live run prints `safe_dict: key not leaked`.
+- `git log --all -p -- .env` returns no output; full `git log --all -p` (checked to `042f4af`) shows no `sk-`, `eyJ`, or `Bearer` value. Only pattern *definitions* in `Heracles/metrics.py:37-39` and config *names* in docs.
+- Grep of working tree for value-shaped patterns (`sk-`, `Bearer\s+[A-Za-z0-9]{12,}`, `eyJ...`) hits only `Heracles/metrics.py:37-39` (regex literals) — not a leak.
+- `scripts/preflight.py:53-70` and `repcoach.config.py:Settings.safe_dict()` correctly print env *names* and `llm_api_key: set (value not shown)`; verified live run prints `safe_dict: key not leaked`.
 - All JSONL logs inspected (`logs/session-20261122T111806Z-718e92a8e634.jsonl` etc.) contain `model: "mock"` or redacted events, no `api_key`/`tokens` redaction corruption.
 
 ### PASS — redaction does NOT eat metrics
 
-- `repcoach/metrics.py:30-33` is the hardened pattern: `api[_-]?key|...|auth[_-]?token|...|^token$` — no bare `token` or `auth` alternative. Regression `tests/test_metrics.py` (5 tests) asserts `tokens`/`tokens_per_sec` survive while `api_key` is redacted. Verified by code read and by passing `summarize_logs.py` not raising `ValueError: could not convert string to float: '[REDACTED]'`.
+- `Heracles/metrics.py:30-33` is the hardened pattern: `api[_-]?key|...|auth[_-]?token|...|^token$` — no bare `token` or `auth` alternative. Regression `tests/test_metrics.py` (5 tests) asserts `tokens`/`tokens_per_sec` survive while `api_key` is redacted. Verified by code read and by passing `summarize_logs.py` not raising `ValueError: could not convert string to float: '[REDACTED]'`.
 - Historical risk: `docs/HANDOFF.md` and `AGENTS.md:Redaction trap` document the old bug and the delete-`logs/` remediation. No re-introduction found.
 
 ### BLOCKING-1 — `.env.txt` stray duplicate on disk (not tracked, but risky)
@@ -64,7 +64,7 @@
 - **Pose synthetic:** `site/data/latency.json:37-46` → `fps:30.8, mean 32.42 ms, detections 0` with `conditions:"5 synthetic 640x480 frames"` flagged `status:"measured — synthetic only, not real-person rate"` — honest. Traces to `docs/BLOG_NOTES.md:Pose inference` and `docs/DEVLOG.md:21:06Z`.
 - **Camera:** `site/data/latency.json:47-55` → `median_fps 31.7, mean 67.04, worst 426.5 warm-up` flagged `note:"camera 0 maybe virtual"` — honest.
 - **Synthetic/file replay budgets:** `docs/RISKS.md:Measured thresholds` — HUD 3.4 ms mean / 7.4 max @1280x720 labeled `SIMULATED ui_demo`; synthetic replay 0.15 s wall; file 60-frame 6.7 s. Each row states `SIMULATED` where fixture-based.
-- **make_demo / compare honesty:** `repcoach/compare.py:10,17` → `SIMULATED +{delay_ms}ms delay (not a real provider)` and `REAL_LABEL_TEMPLATE` requires `mode, median_ttft_ms, n_calls, date`. `repcoach/compare.py:57-158 load_real_latency_stats()` reads `logs/session-*.jsonl` `llm_call` records only if `cue` non-empty and `ttft_ms>0`, returns `median_ttft_ms`, `n_calls`, `date` from filename, `mode` by majority — no fabrication. `scripts/make_demo.py:431` wires `delay_ms` param through to on-screen header; `DEMO_SCRIPT.md` and `docs/social/*` templates keep left side as real median, right side as SIMULATED with no number. Correct.
+- **make_demo / compare honesty:** `Heracles/compare.py:10,17` → `SIMULATED +{delay_ms}ms delay (not a real provider)` and `REAL_LABEL_TEMPLATE` requires `mode, median_ttft_ms, n_calls, date`. `Heracles/compare.py:57-158 load_real_latency_stats()` reads `logs/session-*.jsonl` `llm_call` records only if `cue` non-empty and `ttft_ms>0`, returns `median_ttft_ms`, `n_calls`, `date` from filename, `mode` by majority — no fabrication. `scripts/make_demo.py:431` wires `delay_ms` param through to on-screen header; `DEMO_SCRIPT.md` and `docs/social/*` templates keep left side as real median, right side as SIMULATED with no number. Correct.
 - **Token counts:** Every latency table notes `ceil(chars/4) estimates, not tokenizer output` (`site/data/latency.json:6`, `README.md:Latency`, `docs/RISKS.md`).
 
 ### SHOULD-FIX — stale `README.md` mock worst/tok/s vs `latency.json` rounding
@@ -75,8 +75,8 @@
 
 ## 3. SIMULATED labeling — PASS with SHOULD-FIX
 
-- All delay baselines are labeled: `repcoach/compare.py:10 SIMULATED_LABEL_TEMPLATE`, `docs/social/x-thread.md:Post 2/5` ("SIMULATED +2500ms delay (not a real provider) — we add 2500ms"), `docs/social/pinned-reply.md`, `docs/social/reddit-*.md`, `site/index.html` latency section shows `pending` if `site/data/latency.json` absent (per `site/index.html` fetch fallback), `docs/RISKS.md:Last updated ... SIMULATED where synthetic fixture used`.
-- `repcoach/ui.py:HUD` demo numbers (`scripts/ui_demo.py`) are rendered as `SIMULATED` in blog notes (`BLOG_NOTES.md:HUD designer` — "All numbers simulated in ui_demo, labeled SIMULATED").
+- All delay baselines are labeled: `Heracles/compare.py:10 SIMULATED_LABEL_TEMPLATE`, `docs/social/x-thread.md:Post 2/5` ("SIMULATED +2500ms delay (not a real provider) — we add 2500ms"), `docs/social/pinned-reply.md`, `docs/social/reddit-*.md`, `site/index.html` latency section shows `pending` if `site/data/latency.json` absent (per `site/index.html` fetch fallback), `docs/RISKS.md:Last updated ... SIMULATED where synthetic fixture used`.
+- `Heracles/ui.py:HUD` demo numbers (`scripts/ui_demo.py`) are rendered as `SIMULATED` in blog notes (`BLOG_NOTES.md:HUD designer` — "All numbers simulated in ui_demo, labeled SIMULATED").
 - **SHOULD-FIX:** `docs/assets/architecture.svg` / `timeline.svg` are vector exports — ensure no hard-coded latency number appears without `SIMULATED` qualifier in the SVG text. Checked `docs/assets/PALETTE.md` and `README.md` — no number embedded; still worth a `grep -n "ms" docs/assets/*.svg` before publish.
 
 ---
@@ -85,16 +85,16 @@
 
 ### Contract
 
-- `repcoach/contract.py` is **new** (not a mutation of an existing contract) — `git diff master -- repcoach/contract.py` shows `new file mode 100644` with 257 lines, `ALLOWED_SOURCES/PHASES/CUE_STATES/LATENCY_MODES`, `Landmark/SessionInfo/.../HudState` with eager `__post_init__` validation. `AGENTS.md:Hard constraints` and `docs/MILESTONE678.md:8.1` say *"Ask before changing scope, public interfaces, or new `repcoach/contract.py`"* — this is a planned M8 contract, not a mid-milestone surprise.
-- **No mutation of existing contract fields** detected: `contract.py` only added; no existing file had a contract shape removed. `repcoach/runner.py` and `repcoach/mock_feed.py` *consume* `HudState` via `LatestState`, they don't redefine it.
-- **Finding — SHOULD-FIX-3:** `agent/assets` and `agent/blog` branches both introduce `repcoach/contract.py` with identical content but via parallel branch creation. Only one should land on `master` to avoid merge duplication; reviewer recommends `agent/tests`'s `contract.py` sha `69405bc` as canonical (it has `tests/` coverage). Before merge, rebase other branches to remove duplicate `contract.py` addition or accept merge as same file.
+- `Heracles/contract.py` is **new** (not a mutation of an existing contract) — `git diff master -- Heracles/contract.py` shows `new file mode 100644` with 257 lines, `ALLOWED_SOURCES/PHASES/CUE_STATES/LATENCY_MODES`, `Landmark/SessionInfo/.../HudState` with eager `__post_init__` validation. `AGENTS.md:Hard constraints` and `docs/MILESTONE678.md:8.1` say *"Ask before changing scope, public interfaces, or new `Heracles/contract.py`"* — this is a planned M8 contract, not a mid-milestone surprise.
+- **No mutation of existing contract fields** detected: `contract.py` only added; no existing file had a contract shape removed. `Heracles/runner.py` and `Heracles/mock_feed.py` *consume* `HudState` via `LatestState`, they don't redefine it.
+- **Finding — SHOULD-FIX-3:** `agent/assets` and `agent/blog` branches both introduce `Heracles/contract.py` with identical content but via parallel branch creation. Only one should land on `master` to avoid merge duplication; reviewer recommends `agent/tests`'s `contract.py` sha `69405bc` as canonical (it has `tests/` coverage). Before merge, rebase other branches to remove duplicate `contract.py` addition or accept merge as same file.
 
 ### File ownership (MILESTONE678 plan)
 
-- **agent/assets expected:** `docs/assets/*`, `repcoach/compare.py`, `scripts/make_demo.py`, `site/*` — **actual:** `agent/assets` diff shows `repcoach/compare.py:220`, `scripts/make_demo.py:431`, `docs/assets/*`, `site/*` — **PASS** (compare + make_demo are assets/demo work, within assets scope).
-- **agent/blog expected:** `docs/blog/*`, `site/*`, `docs/BLOG_NOTES.md`, `docs/DEVLOG.md` — **actual:** `agent/blog` also touches `repcoach/contract.py`, `repcoach/mock_feed.py`, `repcoach/ui.py`, `repcoach/ui_theme.py`, `scripts/ui_demo.py`, `site/data/latency.json`, `site/index.html:811` — **SHOULD-FIX-4:** `contract.py`/`mock_feed.py`/`ui.py` belong to HUD/milestone-8 work that should be on `agent/hud` or `agent/tests`'s loop-engineer path, not blog. Blog branch should be rebased to keep only `docs/blog/*` + `BLOG_NOTES.md` narrative, or explicitly document that HUD wiring is shared prerequisite.
-- **agent/social expected:** `docs/social/*`, `site/*`, `repcoach/compare.py`, `docs/BLOG_NOTES.md` — **actual:** `agent/social` diff shows `docs/social/*`, `repcoach/compare.py`, `repcoach/contract.py`, `repcoach/mock_feed.py`, `site/index.html:811`, `site/data/latency.json` — **SHOULD-FIX-5:** same contract/mock_feed drift; social should own only social copy + latency.json reference, not contract implementation.
-- **agent/tests expected:** `tests/*`, `scripts/preflight.py`, `docs/RISKS.md`, `docs/REQUESTS.md` — **actual:** matches expected plus `repcoach/coach.py` (cue cooldown) and `repcoach/runner.py`/`session.py` (HudState wiring) — **justified:** failure-injection and replay tests require runner/session hooks; documented in `docs/REQUESTS.md`.
+- **agent/assets expected:** `docs/assets/*`, `Heracles/compare.py`, `scripts/make_demo.py`, `site/*` — **actual:** `agent/assets` diff shows `Heracles/compare.py:220`, `scripts/make_demo.py:431`, `docs/assets/*`, `site/*` — **PASS** (compare + make_demo are assets/demo work, within assets scope).
+- **agent/blog expected:** `docs/blog/*`, `site/*`, `docs/BLOG_NOTES.md`, `docs/DEVLOG.md` — **actual:** `agent/blog` also touches `Heracles/contract.py`, `Heracles/mock_feed.py`, `Heracles/ui.py`, `Heracles/ui_theme.py`, `scripts/ui_demo.py`, `site/data/latency.json`, `site/index.html:811` — **SHOULD-FIX-4:** `contract.py`/`mock_feed.py`/`ui.py` belong to HUD/milestone-8 work that should be on `agent/hud` or `agent/tests`'s loop-engineer path, not blog. Blog branch should be rebased to keep only `docs/blog/*` + `BLOG_NOTES.md` narrative, or explicitly document that HUD wiring is shared prerequisite.
+- **agent/social expected:** `docs/social/*`, `site/*`, `Heracles/compare.py`, `docs/BLOG_NOTES.md` — **actual:** `agent/social` diff shows `docs/social/*`, `Heracles/compare.py`, `Heracles/contract.py`, `Heracles/mock_feed.py`, `site/index.html:811`, `site/data/latency.json` — **SHOULD-FIX-5:** same contract/mock_feed drift; social should own only social copy + latency.json reference, not contract implementation.
+- **agent/tests expected:** `tests/*`, `scripts/preflight.py`, `docs/RISKS.md`, `docs/REQUESTS.md` — **actual:** matches expected plus `Heracles/coach.py` (cue cooldown) and `Heracles/runner.py`/`session.py` (HudState wiring) — **justified:** failure-injection and replay tests require runner/session hooks; documented in `docs/REQUESTS.md`.
 - **No branch violates `*.mp4`, `logs/`, `.env` ownership** — all gitignored.
 
 ### NICE-TO-HAVE — rename `docs/MILESTONE678.txt` (untracked, human brief) to not be committed; keep `MILESTONE678.md` as plan.
@@ -103,16 +103,16 @@
 
 ## 5. 10-word cue cap — PASS
 
-- `repcoach/coach.py:Coach.clip_cue()` enforces `max_words = settings.max_cue_words` (default 10) with `words[:max(1, limit)]` hard clip. Tests: `tests/test_failure_injection.py:test_malformed_stream_yields_partial_cue_then_error` asserts truncated cue ≤10 words; `tests/test_coach.py` (new) covers empty/over-long/non-English; `repcoach/llm.py:MockLLMClient` uses deterministic cues ≤10 words (`docs/DEVLOG.md` latency tables: 9-11 tokens per cue, ~7-9 words).
+- `Heracles/coach.py:Coach.clip_cue()` enforces `max_words = settings.max_cue_words` (default 10) with `words[:max(1, limit)]` hard clip. Tests: `tests/test_failure_injection.py:test_malformed_stream_yields_partial_cue_then_error` asserts truncated cue ≤10 words; `tests/test_coach.py` (new) covers empty/over-long/non-English; `Heracles/llm.py:MockLLMClient` uses deterministic cues ≤10 words (`docs/DEVLOG.md` latency tables: 9-11 tokens per cue, ~7-9 words).
 - `scripts/smoke_session.py` headless gate asserts `cue words <= max_cue_words` and `PASS` printed only if true. Verified current run: `cue rep=1: Drive your knees out, keep your chest tall.` (8 words) — pass.
-- `repcoach/compare.py:CueEvent` preserves `cue` verbatim; no re-expansion after clipping.
+- `Heracles/compare.py:CueEvent` preserves `cue` verbatim; no re-expansion after clipping.
 
 ---
 
 ## 6. Medical claims — PASS
 
-- `README.md:Honest limitations` → "Form coach, not medical advice. RepCoach counts reps and nudges form; it does not diagnose, treat, or prevent injury. See a qualified professional for pain or medical concerns." — correct disclaimer.
-- `docs/RISKS.md:9-Privacy` and `docs/blog/post.md` state `form_score` is *heuristic UI score, not medical advice* (`repcoach/contract.py:LastRep.form_score` docstring). `docs/social/x-thread.md:Post 1/5` footer "Form reminder, not medical advice." No diagnostic/treatment claim found in `site/index.html` or `repcoach/*.py`.
+- `README.md:Honest limitations` → "Form coach, not medical advice. Heracles counts reps and nudges form; it does not diagnose, treat, or prevent injury. See a qualified professional for pain or medical concerns." — correct disclaimer.
+- `docs/RISKS.md:9-Privacy` and `docs/blog/post.md` state `form_score` is *heuristic UI score, not medical advice* (`Heracles/contract.py:LastRep.form_score` docstring). `docs/social/x-thread.md:Post 1/5` footer "Form reminder, not medical advice." No diagnostic/treatment claim found in `site/index.html` or `Heracles/*.py`.
 
 ---
 
@@ -164,10 +164,10 @@
 | # | Finding | File:line | Fix |
 |---|---|---|---|
 | S1 | `README.md:Status` and `site/index.html` hero badge still say `45 tests` — stale vs 73 | `README.md:10`, `site/index.html:hero` | Update to `73 tests` (or `45 + 28 new`) and re-cut `site/data/latency.json` note if n changed. |
-| S2 | Branch file-ownership drift — `contract.py`/`mock_feed.py` appear on `agent/blog` and `agent/social` though planned for HUD/tests | `git diff master..agent/blog --stat`, `agent/social --stat`, `repcoach/contract.py:1` | Rebase `agent/blog`/`agent/social` to keep only docs/social/blog; let `agent/tests` (or a single HUD branch) own `contract.py`/`mock_feed.py`. Prevents merge duplication. |
+| S2 | Branch file-ownership drift — `contract.py`/`mock_feed.py` appear on `agent/blog` and `agent/social` though planned for HUD/tests | `git diff master..agent/blog --stat`, `agent/social --stat`, `Heracles/contract.py:1` | Rebase `agent/blog`/`agent/social` to keep only docs/social/blog; let `agent/tests` (or a single HUD branch) own `contract.py`/`mock_feed.py`. Prevents merge duplication. |
 | S3 | SVG latency hard-copy risk | `docs/assets/*.svg` | `grep -n "ms\|TTFT\|tok/s" docs/assets/*.svg` before publish; ensure no latency number without `SIMULATED` qualifier. |
 | S4 | Preflight live `models.list` call not disclosed as billable | `scripts/preflight.py:44-53`, `docs/RISKS.md:Preflight` | Add one line to `RISKS.md:Preflight` — "live preflight incurs 1× `GET /v1/models` call". |
-| S5 | Demo median `n` may be stale after new logs | `scripts/make_demo.py`, `repcoach/compare.py:load_real_latency_stats()` | Re-run `make_demo.py` after final `pytest` so left header `REAL MOCK TTFT 30ms n=39 2026-11-22` matches current `logs/*.jsonl` count (currently n≈39 with synthetic sessions). |
+| S5 | Demo median `n` may be stale after new logs | `scripts/make_demo.py`, `Heracles/compare.py:load_real_latency_stats()` | Re-run `make_demo.py` after final `pytest` so left header `REAL MOCK TTFT 30ms n=39 2026-11-22` matches current `logs/*.jsonl` count (currently n≈39 with synthetic sessions). |
 
 ### NICE-TO-HAVE
 
@@ -208,6 +208,6 @@ git diff master..agent/* --stat  # ownership table above
 ## 13. Recommendation
 
 1. Delete `D:\Code\workoutgrader\.env.txt` (B1) and apply S1/S4/S5 (one commit: `docs: review fixes — remove .env.txt stray, update test count, document preflight cost, regen demo header`).
-2. Rebase `agent/blog` and `agent/social` to drop `repcoach/contract.py`/`repcoach/mock_feed.py` duplication; let `agent/tests` (or dedicated `agent/hud`) be sole owner of contract.
+2. Rebase `agent/blog` and `agent/social` to drop `Heracles/contract.py`/`Heracles/mock_feed.py` duplication; let `agent/tests` (or dedicated `agent/hud`) be sole owner of contract.
 3. Re-run tests + preflight + `make_demo.py` and commit `docs/REVIEW.md` (this file) — `docs: review — go for mock demo, no-go for live; blocking 1, should-fix 5` (the commit that delivers this document).
 4. Record mock demo: `python scripts/smoke_session.py --synthetic --frames 30 --headless` then `python scripts/make_demo.py --delay-ms 2500 --out demo.mp4` — publish only after verifying left header matches `load_real_latency_stats()` output.

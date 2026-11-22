@@ -1,4 +1,4 @@
-# RepCoach — Plan
+# Heracles — Plan
 
 > Scope and scaffold document for the 24-hour hackathon. This is a living plan;
 > changes are logged in `docs/DEVLOG.md`.
@@ -105,7 +105,7 @@ hardware or secrets.
 |---|---|---|
 | 0 | Repo + plan | `git log` shows the init commit; PLAN.md, DEVLOG.md, BLOG_NOTES.md exist and commit. |
 | 1 | Config + logging skeleton | `.env.example` and `requirements.txt` exist; `metrics.py` writes redacted JSONL; `scripts/summarize_logs.py` turns a sample log into readable text. |
-| 2 | Interfaces + stubs | All 11 `repcoach/*.py` modules import cleanly; every public symbol has a docstring and a TODO where implementation is pending. |
+| 2 | Interfaces + stubs | All 11 `Heracles/*.py` modules import cleanly; every public symbol has a docstring and a TODO where implementation is pending. |
 | 3 | Smoke scripts runnable | All four `smoke_*.py` run on Windows with no camera/key required for at least the mock paths; `smoke_llm_latency.py` prints median + worst TTFT, total time, tok/s over ~10 streams. |
 | 4 | Angle + rep math tested | `py -3.12 -m pytest -q` passes synthetic knee-angle sequences including a full squat, partial rep, and hysteresis/noise case. |
 | 5 | Live loop (IN PROGRESS) | `main.py --source ...` counts squats from a video and speaks/dumps a cue per rep with HUD numbers visible. Detailed execution contract: `docs/MILESTONE5.md`. |

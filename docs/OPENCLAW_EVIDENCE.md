@@ -1,12 +1,12 @@
-# OpenClaw Evidence — RepCoach (M11)
+# OpenClaw Evidence — Heracles (M11)
 
 **Branch:** `feat/m10` (`46e2b1f`), 110 tests. No auto-post; you post.
 
 ## How OpenClaw is used
 
 - **Gateway:** OpenClaw Gateway `local` mode, `loopback` bind, `port 18789`, `auth mode token` (from `C:\Users\A2-E8\.openclaw\openclaw.json: gateway`). Verified via `openclaw --help` + `openclaw channels list` (0 channels, gateway reachable loopback).
-- **Skill path:** Repo sanitized copy `openclaw/skills/repcoach/SKILL.md` → installed at `~/.openclaw/plugin-skills/repcoach/SKILL.md` (copied via `Copy-Item`, verified `Get-Content`). Skill maps natural phrases via `system.run` curl (allowed per `gateway.nodes.commands.allow` includes `system.run`) to localhost control server — no separate MCP server (alternative B marked [CHECK] not used).
-- **Control server:** `repcoach/server.py` FastAPI, `127.0.0.1` only, `REPCOACH_SERVER_TOKEN` env (name only, never value, `Settings.safe_dict` style). Endpoints: `POST /start {exercise, strictness:easy|normal|strict, source}`, `POST /stop`, `GET /status`, `GET /summary` (recap with MOCK label), `GET /snapshot` (stub). Single session (409 if busy, 401 if token mismatch, 400 if bad strictness), background `SessionRunner` thread (never blocks).
+- **Skill path:** Repo sanitized copy `openclaw/skills/Heracles/SKILL.md` → installed at `~/.openclaw/plugin-skills/Heracles/SKILL.md` (copied via `Copy-Item`, verified `Get-Content`). Skill maps natural phrases via `system.run` curl (allowed per `gateway.nodes.commands.allow` includes `system.run`) to localhost control server — no separate MCP server (alternative B marked [CHECK] not used).
+- **Control server:** `Heracles/server.py` FastAPI, `127.0.0.1` only, `REPCOACH_SERVER_TOKEN` env (name only, never value, `Settings.safe_dict` style). Endpoints: `POST /start {exercise, strictness:easy|normal|strict, source}`, `POST /stop`, `GET /status`, `GET /summary` (recap with MOCK label), `GET /snapshot` (stub). Single session (409 if busy, 401 if token mismatch, 400 if bad strictness), background `SessionRunner` thread (never blocks).
 
 ## What was verified
 
@@ -25,7 +25,7 @@ No `REPCOACH_SERVER_TOKEN` value shown; `Authorization: Bearer $REPCOACH_SERVER_
 ## 5-step reproduction for a judge (Windows, PowerShell, no secrets posted)
 
 1. **Set token in BOTH shells** (uvicorn + gateway): ` $env:REPCOACH_SERVER_TOKEN="choose-random"` or `setx ...` then reopen — see `docs/DEMO_RUNBOOK.md` “Where to set token”. Verify `curl -H "Authorization: Bearer $env:REPCOACH_SERVER_TOKEN" http://127.0.0.1:8000/status` → 200 with token, 401 without.
-2. **Start control server (shell A):** `cd workoutgrader; $env:REPCOACH_SERVER_TOKEN="..."; .\.tools\python\python.exe -m uvicorn repcoach.server:create_app --factory --host 127.0.0.1 --port 8000`
+2. **Start control server (shell A):** `cd workoutgrader; $env:REPCOACH_SERVER_TOKEN="..."; .\.tools\python\python.exe -m uvicorn Heracles.server:create_app --factory --host 127.0.0.1 --port 8000`
 3. **In OpenClaw webchat (shell B):** say `start a squat set, strict form` → skill does `system.run curl POST http://127.0.0.1:8000/start {"exercise":"squat","strictness":"strict","source":"mock"}` → expect `200 thresholds 120/165`.
 4. **Say** `how did that go?` → skill does `GET /summary` → expect `200 recap` with `MOCK` and `Strictness strict`.
 5. **Say** `stop` → `POST /stop` → `200`. Or directly `curl` the 4 endpoints as in `README:OpenClaw control`.
@@ -34,6 +34,6 @@ Mark [CHECK]: Webchat → `system.run` path is config-allowed but not live-demon
 
 ## Files
 
-- Skill: `openclaw/skills/repcoach/SKILL.md` (repo) → `~/.openclaw/plugin-skills/repcoach/SKILL.md` (installed)
+- Skill: `openclaw/skills/Heracles/SKILL.md` (repo) → `~/.openclaw/plugin-skills/Heracles/SKILL.md` (installed)
 - Research: `docs/OPENCLAW_INTEGRATION.md` (gateway 18789, channels 0, [CHECK] for hosted docs)
-- Server: `repcoach/server.py`, tests `tests/test_server.py`
+- Server: `Heracles/server.py`, tests `tests/test_server.py`

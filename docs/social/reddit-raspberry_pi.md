@@ -27,11 +27,11 @@ Pi portability / offline-first interfaces — not fitness advice, not LLM benchm
 
 ---
 
-**Title:** RepCoach on Pi 5 path — local MediaPipe pose + streaming LLM cue, same seams on Windows and Pi (mock demo, live not demo-ready)
+**Title:** Heracles on Pi 5 path — local MediaPipe pose + streaming LLM cue, same seams on Windows and Pi (mock demo, live not demo-ready)
 
 **Body (markdown):**
 
-Hi all — building RepCoach, a realtime squat form reminder: webcam → local MediaPipe pose → RepCounter (EMA/hysteresis/min-dwell) → per-rep features → streaming LLM cue ≤10 words spoken aloud. HUD shows TTFT/tok/s because the cue has to land before the next rep (~2 s) or it's late. **Form reminder, not medical advice.**
+Hi all — building Heracles, a realtime squat form reminder: webcam → local MediaPipe pose → RepCounter (EMA/hysteresis/min-dwell) → per-rep features → streaming LLM cue ≤10 words spoken aloud. HUD shows TTFT/tok/s because the cue has to land before the next rep (~2 s) or it's late. **Form reminder, not medical advice.**
 
 **Why posting here:** Windows/Python 3.12 is what's running today (45 tests, headless gate passes). Pi 5 port is next and the whole point of the post — same four seams: `capture` (OpenCV → picamera2), `pose` (MediaPipe Tasks — same bundle), `speak` (pyttsx3 SAPI → eSpeak), `llm` (same streaming client). Each interface has a mock/null in the same module so dev stays offline. No code rewrite for the loop, just swapped impls. Stubs for FastAPI control server exist (`server.py`) but milestone 6 is not started.
 

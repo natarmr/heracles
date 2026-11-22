@@ -29,19 +29,19 @@ Latency budget as product requirement — TTFT before next rep, streaming, super
 
 ---
 
-**Title r/MachineLearning:** RepCoach: TTFT as product budget — cue must land before next squat rep (~2 s). Mock 30.5 ms vs live Kimi 4.4/8.9 s (2/16) — streaming, supersession, redacted JSONL
+**Title r/MachineLearning:** Heracles: TTFT as product budget — cue must land before next squat rep (~2 s). Mock 30.5 ms vs live Kimi 4.4/8.9 s (2/16) — streaming, supersession, redacted JSONL
 
 **Title r/LocalLLaMA:** Local pose, remote LLM - why the squat cue has a TTFT budget, and why mock 30ms vs live 4-9s matters
 
 **Body (markdown):**
 
-Built RepCoach — webcam → local MediaPipe pose (Tasks API, Lite) → RepCounter state machine → per-rep FeaturePack → streaming LLM cue capped at **≤10 words** → TTS. The constraint: a squat rep is ~2 s, so TTFT is the product requirement — if the cue isn't streaming before the next descent, it's late. **Form reminder, not medical advice;** counting is still synthetic-only.
+Built Heracles — webcam → local MediaPipe pose (Tasks API, Lite) → RepCounter state machine → per-rep FeaturePack → streaming LLM cue capped at **≤10 words** → TTS. The constraint: a squat rep is ~2 s, so TTFT is the product requirement — if the cue isn't streaming before the next descent, it's late. **Form reminder, not medical advice;** counting is still synthetic-only.
 
 **Architecture that keeps the frame loop honest:**
 
-- `repcoach/session.py`: synchronous `RepSession` — `(landmarks, timestamp_ms, frame_number)` → angles → `RepCounter` (EMA α=0.4, hysteresis down 125° / up 160°, min-dwell 3, min-depth 45°, frozen baseline for aborted descents) → domain events. No OpenCV in tests.
-- `repcoach/runtime.py`: two bounded **single-slot daemon workers** (generation + speech), newer rep supersedes queued older cue, in-flight stream bounded by `timeout=5.0s`, speech dropped stale before next rep. Shutdown deadline-bounded; daemon workers left to process exit rather than hang. `pose` stays on frame thread by design in milestone 5 — truthful `frame_to_ttft_ms` and no second pose pipeline yet.
-- `repcoach/compare.py` + `scripts/make_demo.py`: same frames replayed to both sides, real left vs **SIMULATED +2500ms delay (not a real provider)** right (`--delay-ms N` added to TTFT/total/frame_to_ttft, label `SIMULATED +Nms delay (not a real provider)` on screen + post). Only left numbers come from `logs/*.jsonl` `load_real_latency_stats` (median TTFT/total/tok_s over successful `llm_call` with cue+TTFT>0, mode=majority mock vs live, date from newest log filename).
+- `Heracles/session.py`: synchronous `RepSession` — `(landmarks, timestamp_ms, frame_number)` → angles → `RepCounter` (EMA α=0.4, hysteresis down 125° / up 160°, min-dwell 3, min-depth 45°, frozen baseline for aborted descents) → domain events. No OpenCV in tests.
+- `Heracles/runtime.py`: two bounded **single-slot daemon workers** (generation + speech), newer rep supersedes queued older cue, in-flight stream bounded by `timeout=5.0s`, speech dropped stale before next rep. Shutdown deadline-bounded; daemon workers left to process exit rather than hang. `pose` stays on frame thread by design in milestone 5 — truthful `frame_to_ttft_ms` and no second pose pipeline yet.
+- `Heracles/compare.py` + `scripts/make_demo.py`: same frames replayed to both sides, real left vs **SIMULATED +2500ms delay (not a real provider)** right (`--delay-ms N` added to TTFT/total/frame_to_ttft, label `SIMULATED +Nms delay (not a real provider)` on screen + post). Only left numbers come from `logs/*.jsonl` `load_real_latency_stats` (median TTFT/total/tok_s over successful `llm_call` with cue+TTFT>0, mode=majority mock vs live, date from newest log filename).
 
 **Measured numbers — no fabrication, traceable:**
 

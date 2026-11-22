@@ -1,4 +1,4 @@
-# BLOG NOTES — RepCoach
+# BLOG NOTES — Heracles
 
 Running capture list for the post-hackathon write-up. Update as we go; nothing
 here needs to be polished yet. Numbers must be **actual measured numbers** with

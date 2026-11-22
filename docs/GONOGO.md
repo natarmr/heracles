@@ -1,4 +1,4 @@
-# Go / No-Go — RepCoach submission (M11)
+# Go / No-Go — Heracles submission (M11)
 
 **Branch:** `feat/m10` `a2607a5` → `ce38f64` + `46e2b1f` (LICENSE) + `149763e` (OPENCLAW_EVIDENCE) + current (110 tests). `master` is `7630cf1` (Gate7 merge) — `feat/m10` is 23 commits ahead. `HANDOFF.md` still says feat/m8. Tag `v1.0-laptop` is placeholder until after Pi port (milestone 12); do not tag until merged and tests green.
 
@@ -8,7 +8,7 @@
 |-------------|--------|----------|---------|
 | Repo with README quick start, tests green | GO | `README.md` quick start generic `cd workoutgrader`, `pytest -q` 110 on feat/m10, `scripts/preflight.py` 6 checks (camera FAIL expected) | Update `AGENTS.md`/`HANDOFF.md` 45→generic at merge |
 | Latency numbers traceable, mock MOCK / simulated SIMULATED labeled, no mock-as-live | GO | `site/data/latency.json` (mock n=10 + live 2/16 + probe n=1), `docs/TIMING.md` management `models.list` ~500 ms not inference, `docs/blog/post.md` TL;DR n=1, `docs/social` SIMULATED literal | `timeline.png` stale (SVG updated probe, PNG needs cairo) — not blocking SVG |
-| OpenClaw usage shown | GO | `openclaw/skills/repcoach/SKILL.md` + `docs/OPENCLAW_EVIDENCE.md` 5-step repro, direct 70 ms/7 ms verified, webchat vs curl honestly noted | Webchat → `system.run` not live-demonstrated in isolated account [CHECK] |
+| OpenClaw usage shown | GO | `openclaw/skills/Heracles/SKILL.md` + `docs/OPENCLAW_EVIDENCE.md` 5-step repro, direct 70 ms/7 ms verified, webchat vs curl honestly noted | Webchat → `system.run` not live-demonstrated in isolated account [CHECK] |
 | Cerebras + Kimi explained + availability honest | GO | `site/data/latency.json:live` 2/16 + probe n=1, `docs/DEVLOG.md` 13×429 + timeout, `x-should-retry:false` no Retry-After | — |
 | Local vs AI coach distinguished | GO | `README` hero + `site` lead + blog TL;DR + captions Option A now say local 0-frame vs AI ~4.4s n=1 | — |
 | Honest limitations | GO | `README` Honest limitations 6 bullets (single-clip thresholds, AI intermittency 2/16+1/1) | — |

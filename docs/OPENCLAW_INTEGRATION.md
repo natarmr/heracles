@@ -8,7 +8,7 @@ Date: 2026-11-22 Asia/Calcutta. Branch: `agent/review` (pre-merge). Mock LLM onl
 - `openclaw channels list` → “no configured chat channels” (gateway reachable, loopback) [verified]
 - `openclaw plugins list` → 48/79 enabled, stock extensions in `C:\Program Files\WindowsApps\...` [verified, truncated]
 - Config: `C:\Users\A2-E8\.openclaw\openclaw.json` (5012 B), `openclaw.json.last-good`, `~/.openclaw/plugin-skills/` (browser-automation, canvas, windows-agent-handoff) [verified via `Get-ChildItem`]
-- Repo: `repcoach/server.py` stub returns `{"status":"not_implemented"}` on all 4 routes [verified]
+- Repo: `Heracles/server.py` stub returns `{"status":"not_implemented"}` on all 4 routes [verified]
 - This session channel: `webchat` direct (from `openclaw.inbound_meta.v2`) [verified]
 
 Not checked yet (needs user/docs link): hosted OpenClaw docs URL for skill registration beyond local `openclaw.json` [CHECK].
@@ -17,7 +17,7 @@ Not checked yet (needs user/docs link): hosted OpenClaw docs URL for skill regis
 
 - **Active config file:** `C:\Users\A2-E8\.openclaw\openclaw.json` [verified path from `openclaw config file` equivalent via `Get-ChildItem`]
   - `gateway: {mode:local, port:18789, bind:loopback, auth:{mode:token}}`
-  - `agents.entries.repcoach.workspace: D:\Code\workoutgrader`
+  - `agents.entries.Heracles.workspace: D:\Code\workoutgrader`
   - `plugins.entries` — enabled set includes `cerebras`, `meta`, `bifrost`, `browser`, `anthropic`; skill dirs under `plugin-skills/`
 - **Plugin/skill storage:** `~/.openclaw/plugin-skills/` and `~/.openclaw/state/` [verified]
 - **Channel config:** managed via `openclaw channels add/list/status` → persisted in `openclaw.json` under `channels` [CHECK exact key — `openclaw config get channels` not yet run]
@@ -31,13 +31,13 @@ Not checked yet (needs user/docs link): hosted OpenClaw docs URL for skill regis
 - **Skills (agent skills = plugin-skills):** directories under `~/.openclaw/plugin-skills/<name>/` with `SKILL.md` [verified: `browser-automation`, `canvas`, `windows-agent-handoff` each have `SKILL.md` per previous `skills_search`]
 - **Agent routing:** `agents.defaults.model.primary: cerebras-kimi/moonshotai-kimi-k3.1-pro-trial` [from `openclaw.json: agents`]
 
-## Chosen mechanism for RepCoach (to be built in 7.2/7.3)
+## Chosen mechanism for Heracles (to be built in 7.2/7.3)
 
-1. **Control server (7.2):** `repcoach/server.py` FastAPI, `127.0.0.1` default, env-token `REPCOACH_SERVER_TOKEN` [name only, never value], routes: `POST /start {exercise, strictness:easy|normal|strict, source?}`, `POST /stop`, `GET /status` (state/rep_count/last_cue/latency), `GET /summary` (reps best/worst/tempo/drift/median/p95/plain-text recap), `GET /snapshot` optional worst-frame. One session at a time, 409 if busy, 401 if token missing, never blocks frame loop (runner in background thread).
+1. **Control server (7.2):** `Heracles/server.py` FastAPI, `127.0.0.1` default, env-token `REPCOACH_SERVER_TOKEN` [name only, never value], routes: `POST /start {exercise, strictness:easy|normal|strict, source?}`, `POST /stop`, `GET /status` (state/rep_count/last_cue/latency), `GET /summary` (reps best/worst/tempo/drift/median/p95/plain-text recap), `GET /snapshot` optional worst-frame. One session at a time, 409 if busy, 401 if token missing, never blocks frame loop (runner in background thread).
 
 2. **OpenClaw skill/tool (7.3):** Two equivalent paths, simplest first [CHECK which the demo channel supports]:
-   - **A. Plugin-skill (local):** add `~/.openclaw/plugin-skills/repcoach/SKILL.md` that maps natural phrases (“start a squat set, strict form”, “stop”, “how did that go?”, “go easy on me”) → `curl http://127.0.0.1:PORT/start|stop|status|summary` via `system.run` [gateway.commands.allow includes `system.run` per `openclaw.json:gateway.nodes.commands.allow` — therefore allowed]. Reply is short chat-friendly summary + optional `snapshot` path when present. Keep file small/readable.
-   - **B. MCP server (alternative):** `openclaw mcp add --name repcoach --command "python -m repcoach.mcp_server"` [CHECK if packaging needed] exposing tools `repcoach_start/stop/status/summary`. Pick A unless channel requires B.
+   - **A. Plugin-skill (local):** add `~/.openclaw/plugin-skills/Heracles/SKILL.md` that maps natural phrases (“start a squat set, strict form”, “stop”, “how did that go?”, “go easy on me”) → `curl http://127.0.0.1:PORT/start|stop|status|summary` via `system.run` [gateway.commands.allow includes `system.run` per `openclaw.json:gateway.nodes.commands.allow` — therefore allowed]. Reply is short chat-friendly summary + optional `snapshot` path when present. Keep file small/readable.
+   - **B. MCP server (alternative):** `openclaw mcp add --name Heracles --command "python -m Heracles.mcp_server"` [CHECK if packaging needed] exposing tools `Heracles_start/stop/status/summary`. Pick A unless channel requires B.
 
 Both keep `mock` for 7 until Kimi stable; real round-trips logged as `chat command → session started` and `/summary` latency.
 
@@ -55,7 +55,7 @@ Both keep `mock` for 7 until Kimi stable; real round-trips logged as `chat comma
 
 ## 7.3 End-to-end mock transcript (Gate 7)
 
-Date: 2026-11-22T14:44Z Asia/Calcutta. **Direct `TestClient` (not via OpenClaw chat gateway)** against `repcoach/server.py` (mock source, mock LLM) — no Kimi calls per Gate 7 instruction to keep 7 on mock until stable. Secrets redacted (no token value shown; `REPCOACH_SERVER_TOKEN` not set for this transcript). The 70 ms command-to-start is direct localhost, not webchat round-trip. For a true webchat test, see steps below.
+Date: 2026-11-22T14:44Z Asia/Calcutta. **Direct `TestClient` (not via OpenClaw chat gateway)** against `Heracles/server.py` (mock source, mock LLM) — no Kimi calls per Gate 7 instruction to keep 7 on mock until stable. Secrets redacted (no token value shown; `REPCOACH_SERVER_TOKEN` not set for this transcript). The 70 ms command-to-start is direct localhost, not webchat round-trip. For a true webchat test, see steps below.
 
 ```
 > start a squat set, strict form   -> POST /start {exercise:"squat", strictness:"strict", source:"mock"}
@@ -81,7 +81,7 @@ Timings (mock, localhost loopback, no network):
 - mock frames: 60 frames in ~0.14 s → 421 FPS; rep detection 1 rep (synthetic mock feed, not video1)
 - strictness "strict"→120/165, "easy"→130/155 logged per request
 
-Skill file: `~/.openclaw/plugin-skills/repcoach/SKILL.md` created (maps the 4 natural phrases → the endpoints, `system.run` curl, localhost-only, small/readable). Sanitized repo copy at `openclaw/skills/repcoach/SKILL.md` — referenced in `README.md` (OpenClaw control) and here. Token: skill reads `REPCOACH_SERVER_TOKEN` from environment at runtime (`Authorization: Bearer $REPCOACH_SERVER_TOKEN`), never written into SKILL.md or repo; set before demo via PowerShell `$env:REPCOACH_SERVER_TOKEN="..."` or `export REPCOACH_SERVER_TOKEN=...` then start `uvicorn repcoach.server:create_app --factory --host 127.0.0.1 --port 8000`. Webchat direct is the current channel (`webchat` per `inbound_meta`); Telegram/WhatsApp would need `openclaw channels add` [CHECK].
+Skill file: `~/.openclaw/plugin-skills/Heracles/SKILL.md` created (maps the 4 natural phrases → the endpoints, `system.run` curl, localhost-only, small/readable). Sanitized repo copy at `openclaw/skills/Heracles/SKILL.md` — referenced in `README.md` (OpenClaw control) and here. Token: skill reads `REPCOACH_SERVER_TOKEN` from environment at runtime (`Authorization: Bearer $REPCOACH_SERVER_TOKEN`), never written into SKILL.md or repo; set before demo via PowerShell `$env:REPCOACH_SERVER_TOKEN="..."` or `export REPCOACH_SERVER_TOKEN=...` then start `uvicorn Heracles.server:create_app --factory --host 127.0.0.1 --port 8000`. Webchat direct is the current channel (`webchat` per `inbound_meta`); Telegram/WhatsApp would need `openclaw channels add` [CHECK].
 
 Live Kimi not used for 7 — per instruction to keep 7 on mock until stable. When you ask, live transcript will be recorded separately with same shape and real TTFT numbers (separate backoff from latency per Gate 7).
 

@@ -10,7 +10,7 @@ Speed is the cue — local alerts are 0-frame (before next rep); AI coach Kimi ~
 
 Left = REAL MOCK TTFT 30ms n=39 2026-11-22 lands mid-set. Right = SIMULATED +2500ms delay (not a real provider) lands after the rep. Same squat set replayed to both sides.
 
-RepCoach: webcam → local pose → ≤10-word cue. Mock 30.5 ms median (n=10, local meets budget); live Kimi 4.4/8.9 s (2/16, n=2) + probe 4.43 s (n=1 on 2026-11-22) not demo-ready (not before next rep). Real clip video1 681f 22.7s 3 vs 4 (last incomplete) 0 false alerts after fix — true positives synthetic only [CHECK]. Form reminder, not medical advice.
+Heracles: webcam → local pose → ≤10-word cue. Mock 30.5 ms median (n=10, local meets budget); live Kimi 4.4/8.9 s (2/16, n=2) + probe 4.43 s (n=1 on 2026-11-22) not demo-ready (not before next rep). Real clip video1 681f 22.7s 3 vs 4 (last incomplete) 0 false alerts after fix — true positives synthetic only [CHECK]. Form reminder, not medical advice.
 
 **On-screen text in clip must show:** left `REAL MOCK TTFT 30ms n=39 2026-11-22` + right `SIMULATED +2500ms delay (not a real provider)` + timeline (green before tick, orange after). Final 2-sec card bakes same numbers from `logs/*.jsonl`.
 
@@ -18,7 +18,7 @@ RepCoach: webcam → local pose → ≤10-word cue. Mock 30.5 ms median (n=10, l
 
 Same 4-rep squat, split-screen, fair replay.
 
-Left: RepCoach mock pipeline median 30.5 ms TTFT (10 runs, worst 58.2 ms, n=10, 2026-11-21) — cue lands during next descent. *~13 tokens per cue, so tok/s is dominated by TTFT.* Right: SIMULATED +2500ms delay (not a real provider) — same cue 2.5 s later, lands after next rep. Timeline: green dot before next white tick vs orange after.
+Left: Heracles mock pipeline median 30.5 ms TTFT (10 runs, worst 58.2 ms, n=10, 2026-11-21) — cue lands during next descent. *~13 tokens per cue, so tok/s is dominated by TTFT.* Right: SIMULATED +2500ms delay (not a real provider) — same cue 2.5 s later, lands after next rep. Timeline: green dot before next white tick vs orange after.
 
 Live Kimi `moonshotai-kimi-k3.1-pro-trial` via Cerebras measured TTFT 4.37 s & 8.88 s (n=2 of 16, 2026-11-22, 13×429 + 1×timeout) + probe TTFT 4.43 s / total 4.47 s (n=1, 2026-11-22T23:10Z) — still 30–60× mock, not demo-ready, so mock is the honest demo path. *tok/s not meaningful for ~13 tokens.* Real clip video1 681f 3 vs 4 (last incomplete) 0 false alerts after 38°/4-frame fix; true positives synthetic only [CHECK]. Form reminder, not medical.
 
@@ -28,7 +28,7 @@ Build: `scripts/make_demo.py --delay-ms 2500`. Numbers from `site/data/latency.j
 
 The cue has to land before the next rep. That's the whole product.
 
-RepCoach 20-sec split-screen: sloppy rep → instant cue → corrected rep. Left green cue (REAL MOCK) pops mid-set. Right orange cue (SIMULATED +2500ms delay, not a real provider) pops late — same input, visibly after. Bottom timeline makes lateness unmissable.
+Heracles 20-sec split-screen: sloppy rep → instant cue → corrected rep. Left green cue (REAL MOCK) pops mid-set. Right orange cue (SIMULATED +2500ms delay, not a real provider) pops late — same input, visibly after. Bottom timeline makes lateness unmissable.
 
 Measured: mock 30.5 ms TTFT vs live 4-9 s (2/16 + probe 4426 ms). Until live hits the budget, mock is the demo — and we label simulation every time. Real clip video1 681f 0 false alerts (was 313) after fix. 110 tests, headless gate `smoke_session.py --synthetic --frames 30 --headless` → PASS.
 

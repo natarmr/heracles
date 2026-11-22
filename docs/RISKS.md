@@ -1,4 +1,4 @@
-# RISKS — RepCoach demo and product risks
+# RISKS — Heracles demo and product risks
 
 Last updated: 2026-11-22T16:40+05:30 (Asia/Calcutta). Numbers are **measured** where noted, otherwise SIMULATED where synthetic fixture used. Never present mock numbers as live.
 

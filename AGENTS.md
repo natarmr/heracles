@@ -1,4 +1,4 @@
-# AGENTS.md — RepCoach
+# AGENTS.md — Heracles
 
 Scaffold-only hackathon repo. Read `PLAN.md` before changing code.
 

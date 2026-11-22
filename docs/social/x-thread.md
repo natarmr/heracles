@@ -1,4 +1,4 @@
-# X thread — RepCoach (draft, do not auto-post)
+# X thread — Heracles (draft, do not auto-post)
 
 > Never post and never automate posting. Human reviews, verifies, then posts manually.
 > No vote-asking, no engagement bait.
@@ -12,7 +12,7 @@
 
 ## Verify before posting
 
-- [ ] Left median/n/date equals `repcoach/compare.py:load_real_latency_stats` on current `logs/` (today mock median 30.4-30.5 ms, n≈39 when including synthetic sessions).
+- [ ] Left median/n/date equals `Heracles/compare.py:load_real_latency_stats` on current `logs/` (today mock median 30.4-30.5 ms, n≈39 when including synthetic sessions).
 - [ ] Right N (2500) matches `--delay-ms` and header literally says SIMULATED + (not a real provider).
 - [ ] No latency number on right side.
 - [ ] Thread states mock is demo path, live 2/16 not demo-ready, synthetic-only counting, form not medical, tokens estimated.
@@ -21,7 +21,7 @@
 
 ### Post 1/5 — hook (strong first line)
 
-A late cue is a useless cue. RepCoach has to answer before your next squat rep — about 2 seconds — or the rep is already wrong.
+A late cue is a useless cue. Heracles has to answer before your next squat rep — about 2 seconds — or the rep is already wrong.
 
 Webcam → local MediaPipe pose → rep state machine → Kimi via Cerebras → spoken cue in ≤10 words. The HUD number that matters is TTFT (time to first token).
 
