@@ -428,4 +428,21 @@ well. Contract unchanged.
 not in repo, per AGENTS.md: no video committed without explicit authorize);
 generation is verified locally, not committed. ``--clip clip.mp4`` similarly
 gitignored.
+---
+
+## 2026-11-22T21:57:00+05:30 — Landing page and README (site/ + latency.json)
+
+**Goal.** Single static page at site/index.html (no build, self-contained, light/dark) plus site/data/latency.json and rewritten README top section.
+
+**Files owned.** site/index.html, site/data/latency.json, README.md (top section). No change to contract.py; other parallel agents' main.py/coach.py/session.py/runner.py/ui.py changes stashed for this commit so 45-test gate stays green.
+
+**Latency JSON.** Created site/data/latency.json from real logs only — no number invented. Mock: n=10, TTFT median 30.5 ms / worst 58.2 / p95 53.66, total 88.62/140.23, tok/s 111.71/64.18 (DEVLOG 2026-11-21T21:02Z). Live: moonshotai-kimi-k3.1-pro-trial @ api.cerebras.ai/v1, 16 attempts, 2 successes (4371.88 / 8875.94 TTFT), 14 failures (13x429, 1xtimeout) — not demo-ready. Pose 30.8 FPS / 32.42 ms (synthetic). Camera 31.7 FPS median. Tokens ceil(chars/4).
+
+**Page design.** Inter + JetBrains Mono, --accent #d94f0b / #ff6b2b, --bg #fafaf8 / #121210, generous whitespace, AA contrast. prefers-color-scheme + data-theme toggle via localStorage. Sticky nav, hero with tagline + autoplay muted looped demo placeholder until site/demo.mp4 exists, 3-card why-speed, inline SVG architecture (no image asset), latency cards fetch data/latency.json with pending fallback, tabbed how-to-run Windows/Pi + env snippet, limitations, footer. A11y: lang, viewport, color-scheme, skip link, semantic landmarks, h1->h2, aria-labels, focus-visible, tables labeled, responsive 1080px/860px/780px.
+
+**README.** New pitch + GIF placeholder + site/index.html link + 45-test status. Setup commands kept accurate (py -3.12, venv, pip, .env.example, MediaPipe model). Quick-start synthetic gate, config table with verified model, honest latency table, site section, limitations (not medical, live not demo-ready, synthetic-only counting), credits.
+
+**Verification.** .tools/python/python.exe -m pytest -q -> 45 passed. site/index.html opens locally; fetch shows real numbers or pending on 404. No number invented.
+
+**Not committed.** site/demo.mp4 still gitignored *.mp4; placeholder until real squat clip supplied.
 

@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="RepCoach — real-time workout form coach. Webcam to MediaPipe to rep stats to a spoken cue in ≤10 words, before your next rep.">
+<title>RepCoach — the cue has to land before the next rep</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* ——— tokens ——— */
+:root{
+  --accent:#d94f0b;
+  --accent-2:#b54309;
+  --accent-soft:#fff0e6;
+  --bg:#fafaf8;
+  --surface:#ffffff;
+  --surface-2:#f2f0eb;
+  --border:#e8e4de;
+  --text:#1a1a18;
+  --muted:#6b6560;
+  --muted-2:#9a9590;
+  --code-bg:#11110f;
+  --code-text:#e8e4de;
+  --radius:14px;
+  --radius-sm:10px;
+  --max:1080px;
+  --shadow:0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#121210;
+    --surface:#1c1c18;
+    --surface-2:#252520;
+    --border:#2e2e28;
+    --text:#f0ece6;
+    --muted:#a8a29c;
+    --muted-2:#7a7672;
+    --accent:#ff6b2b;
+    --accent-2:#ff8452;
+    --accent-soft:#2a1a10;
+    --code-bg:#0a0a09;
+    --code-text:#e8e4de;
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.4);
+  }
+}
+html[data-theme="light"]{
+  --bg:#fafaf8; --surface:#ffffff; --surface-2:#f2f0eb; --border:#e8e4de;
+  --text:#1a1a18; --muted:#6b6560; --muted-2:#9a9590;
+  --accent:#d94f0b; --accent-2:#b54309; --accent-soft:#fff0e6;
+  --code-bg:#11110f; --code-text:#e8e4de;
+}
+html[data-theme="dark"]{
+  --bg:#121210; --surface:#1c1c18; --surface-2:#252520; --border:#2e2e28;
+  --text:#f0ece6; --muted:#a8a29c; --muted-2:#7a7672;
+  --accent:#ff6b2b; --accent-2:#ff8452; --accent-soft:#2a1a10;
+  --code-bg:#0a0a09; --code-text:#e8e4de;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--accent); text-underline-offset:3px}
+a:hover{color:var(--accent-2)}
+code, pre, .mono{font-family:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
+.skip-link{
+  position:absolute; left:-9999px; top:auto; width:1px; height:1px; overflow:hidden;
+}
+.skip-link:focus{left:12px; top:12px; width:auto; height:auto; background:var(--surface); border:1px solid var(--border); padding:8px 12px; border-radius:8px; z-index:9999}
+.wrap{max-width:var(--max); margin:0 auto; padding:0 24px}
+@media (max-width:640px){ .wrap{padding:0 18px} }
+
+/* ——— nav ——— */
+.nav{
+  position:sticky; top:0; z-index:40;
+  backdrop-filter:saturate(1.2) blur(10px);
+  background:color-mix(in srgb, var(--bg) 82%, transparent);
+  border-bottom:1px solid var(--border);
+}
+.nav-inner{max-width:var(--max); margin:0 auto; padding:12px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px}
+.brand{display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--text)}
+.brand-mark{
+  width:28px; height:28px; border-radius:8px; background:var(--accent); color:white;
+  display:grid; place-items:center; font-weight:700; font-size:13px; letter-spacing:.02em;
+}
+.brand-name{font-weight:700; font-size:15px; letter-spacing:-.02em}
+.brand-sub{font-size:12px; color:var(--muted); margin-top:-2px}
+.nav-links{display:flex; gap:18px; align-items:center; font-size:13px}
+.nav-links a{color:var(--muted); text-decoration:none; font-weight:600}
+.nav-links a:hover{color:var(--text)}
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  padding:10px 16px; border-radius:999px; font-weight:700; font-size:13px;
+  text-decoration:none; border:1px solid transparent; cursor:pointer;
+}
+.btn-primary{background:var(--accent); color:white}
+.btn-primary:hover{background:var(--accent-2); color:white}
+.btn-ghost{background:var(--surface); border-color:var(--border); color:var(--text)}
+.btn-ghost:hover{border-color:var(--text)}
+.theme-btn{
+  width:36px; height:36px; border-radius:999px; border:1px solid var(--border);
+  background:var(--surface); color:var(--text); display:grid; place-items:center; cursor:pointer;
+}
+.theme-btn:focus-visible, .btn:focus-visible, a:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+/* ——— hero ——— */
+.hero{padding:48px 0 28px; border-bottom:1px solid var(--border)}
+.hero-grid{display:grid; grid-template-columns:1.05fr .9fr; gap:36px; align-items:center}
+@media (max-width:860px){ .hero-grid{grid-template-columns:1fr} .hero{padding:28px 0 18px} }
+.eyebrow{
+  display:inline-flex; align-items:center; gap:8px;
+  font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+  color:var(--accent); background:var(--accent-soft); border:1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  padding:6px 10px; border-radius:999px;
+}
+.eyebrow-dot{width:7px; height:7px; border-radius:50%; background:var(--accent)}
+.hero h1{
+  font-size:clamp(32px, 4.8vw, 50px); line-height:.95; letter-spacing:-.04em;
+  margin:14px 0 14px; font-weight:800;
+}
+.hero h1 span{color:var(--accent)}
+.lead{font-size:17px; color:var(--muted); max-width:52ch; margin:0 0 18px}
+.hero-ctas{display:flex; flex-wrap:wrap; gap:10px; margin:18px 0 14px}
+.meta-row{display:flex; flex-wrap:wrap; gap:10px; font-size:12px; color:var(--muted)}
+.meta-pill{display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; background:var(--surface); border:1px solid var(--border)}
+.meta-pill strong{color:var(--text)}
+
+/* ——— demo ——— */
+.demo-card{
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  overflow:hidden; box-shadow:var(--shadow);
+}
+.demo-media{
+  aspect-ratio:16/10; background:var(--surface-2); position:relative;
+  display:grid; place-items:center; overflow:hidden;
+  border-bottom:1px solid var(--border);
+}
+.demo-media video{width:100%; height:100%; object-fit:cover; display:block}
+.demo-placeholder{
+  text-align:center; padding:28px 20px; max-width:36ch;
+}
+.demo-placeholder h3{margin:6px 0 6px; font-size:16px}
+.demo-placeholder p{margin:0; font-size:13px; color:var(--muted)}
+.demo-grid{
+  position:absolute; inset:0;
+  background:
+    linear-gradient(to right, color-mix(in srgb, var(--border) 60%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 60%, transparent) 1px, transparent 1px);
+  background-size:32px 32px;
+  opacity:.5; pointer-events:none;
+}
+.demo-caption{
+  padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:12px;
+  font-size:12px; color:var(--muted);
+}
+.demo-caption code{font-size:11px; background:var(--surface-2); padding:3px 6px; border-radius:6px; border:1px solid var(--border)}
+.live-dot{width:8px; height:8px; border-radius:50%; background:#1db954; box-shadow:0 0 0 4px color-mix(in srgb, #1db954 18%, transparent)}
+@media (prefers-color-scheme: dark){ .live-dot{box-shadow:0 0 0 4px rgba(29,185,84,.22)} }
+
+/* ——— sections ——— */
+.section{padding:40px 0; border-bottom:1px solid var(--border)}
+.section:last-of-type{border-bottom:none}
+.kicker{font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:0 0 8px}
+.section h2{font-size:28px; letter-spacing:-.03em; margin:0 0 8px; line-height:1.1}
+.section-desc{color:var(--muted); max-width:62ch; margin:0 0 22px; font-size:15px}
+.grid-3{display:grid; grid-template-columns:repeat(3,1fr); gap:16px}
+@media (max-width:780px){ .grid-3{grid-template-columns:1fr} }
+.card{
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:18px 18px 16px;
+}
+.card h3{margin:4px 0 6px; font-size:15px; letter-spacing:-.02em}
+.card p{margin:0; font-size:13.5px; color:var(--muted); line-height:1.55}
+.card-num{
+  width:28px; height:28px; border-radius:999px; display:grid; place-items:center;
+  font-size:12px; font-weight:700; background:var(--accent-soft); color:var(--accent); border:1px solid color-mix(in srgb, var(--accent) 18%, transparent)
+}
+
+/* ——— architecture ——— */
+.arch-wrap{
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:18px; overflow:auto;
+}
+.arch-wrap svg{width:100%; height:auto; min-width:560px; display:block}
+@media (max-width:640px){ .arch-wrap svg{min-width:640px} }
+.legend{display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; font-size:12px; color:var(--muted)}
+.legend span{display:inline-flex; align-items:center; gap:6px}
+.legend i{width:10px; height:10px; border-radius:3px; display:inline-block; border:1px solid var(--border)}
+
+/* ——— latency ——— */
+.lat-grid{display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start}
+@media (max-width:860px){ .lat-grid{grid-template-columns:1fr} }
+.stat-card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; box-shadow:var(--shadow)}
+.stat-head{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px}
+.stat-title{font-weight:700; font-size:13px; letter-spacing:-.01em}
+.badge{font-size:11px; font-weight:700; padding:4px 8px; border-radius:999px; border:1px solid var(--border); background:var(--surface-2); color:var(--muted)}
+.badge-ok{background:color-mix(in srgb, #1db954 14%, var(--surface)); color:#137a36; border-color:color-mix(in srgb, #1db954 22%, var(--border))}
+.badge-warn{background:color-mix(in srgb, #d94f0b 12%, var(--surface)); color:var(--accent); border-color:color-mix(in srgb, var(--accent) 22%, var(--border))}
+html[data-theme="dark"] .badge-ok{color:#3ddb7a}
+table{width:100%; border-collapse:collapse; font-size:13px}
+th{ text-align:left; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:8px 6px; border-bottom:1px solid var(--border)}
+td{padding:9px 6px; border-bottom:1px solid var(--border)}
+td:last-child, th:last-child{text-align:right}
+.mono-num{font-variant-numeric:tabular-nums}
+.pending{color:var(--muted-2); font-style:italic}
+.note{font-size:12px; color:var(--muted); margin-top:10px; line-height:1.5}
+.note strong{color:var(--text)}
+
+/* ——— how to run ——— */
+.run-grid{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+@media (max-width:860px){ .run-grid{grid-template-columns:1fr} }
+.code-card{background:var(--code-bg); color:var(--code-text); border-radius:var(--radius); overflow:hidden; border:1px solid #222}
+.code-head{display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-bottom:1px solid #222; font-size:12px; color:#a8a29c}
+.code-head strong{color:#e8e4de; font-size:12px}
+.copy-btn{font-size:11px; padding:6px 10px; border-radius:999px; border:1px solid #333; background:#1a1a18; color:#e8e4de; cursor:pointer}
+.copy-btn:hover{background:#252520}
+pre{margin:0; padding:14px; overflow:auto; font-size:12.5px; line-height:1.6; white-space:pre}
+pre code{color:var(--code-text)}
+.tabs{display:flex; gap:8px; margin-bottom:14px}
+.tab{padding:7px 12px; border-radius:999px; border:1px solid var(--border); background:var(--surface); font-size:13px; font-weight:600; cursor:pointer; color:var(--muted)}
+.tab[aria-selected="true"]{background:var(--text); color:var(--bg); border-color:var(--text)}
+
+/* ——— footer ——— */
+.footer{padding:28px 0 40px; font-size:13px; color:var(--muted)}
+.footer-grid{display:grid; grid-template-columns:1.2fr .8fr; gap:24px}
+@media (max-width:780px){ .footer-grid{grid-template-columns:1fr} }
+.footer h3{font-size:13px; color:var(--text); margin:0 0 8px}
+.footer ul{list-style:none; padding:0; margin:0}
+.footer li{margin:4px 0}
+.footer a{color:var(--muted); text-decoration:none}
+.footer a:hover{color:var(--text); text-decoration:underline}
+hr.soft{border:none; border-top:1px solid var(--border); margin:18px 0}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="nav" role="banner">
+  <div class="nav-inner">
+    <a class="brand" href="#" aria-label="RepCoach home">
+      <span class="brand-mark" aria-hidden="true">RC</span>
+      <span>
+        <span class="brand-name">RepCoach</span>
+        <span class="brand-sub" style="display:block">webcam → pose → cue</span>
+      </span>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#why">Why speed</a>
+      <a href="#how">How it works</a>
+      <a href="#latency">Latency</a>
+      <a href="#run">Run it</a>
+      <a href="https://github.com" aria-label="GitHub repository">GitHub</a>
+      <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle theme" title="Toggle light / dark">
+        <span aria-hidden="true" id="themeIcon">◐</span>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <!-- hero -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Real-time form coach — hackathon build</div>
+          <h1>The cue has to land <span>before the next rep.</span></h1>
+          <p class="lead">
+            RepCoach watches your squat through the webcam, counts reps locally with MediaPipe,
+            and speaks a coaching cue of <strong>10 words or fewer</strong> — fast enough to be useful mid-set.
+            The HUD shows the numbers that matter: latency, TTFT, tokens/sec.
+          </p>
+          <div class="hero-ctas">
+            <a class="btn btn-primary" href="#run">Run it locally</a>
+            <a class="btn btn-ghost" href="#latency">See measured latency</a>
+          </div>
+          <div class="meta-row" aria-label="Project meta">
+            <span class="meta-pill"><strong>Windows</strong> + Python 3.12 first</span>
+            <span class="meta-pill"><strong>Pi 5</strong> port next</span>
+            <span class="meta-pill"><strong>45 tests</strong> · mock + live smoke</span>
+          </div>
+        </div>
+
+        <div class="demo-card" aria-labelledby="demo-title">
+          <div class="demo-media">
+            <div class="demo-grid" aria-hidden="true"></div>
+            <video id="demoVideo" autoplay muted loop playsinline poster="" aria-label="Demo placeholder — add site/demo.mp4">
+              <source id="demoSource" src="demo.mp4" type="video/mp4">
+            </video>
+            <div id="demoFallback" class="demo-placeholder" style="position:absolute; inset:auto; background:color-mix(in srgb, var(--surface) 92%, transparent); border:1px solid var(--border); border-radius:12px; backdrop-filter:blur(8px)">
+              <div style="font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)">Demo</div>
+              <h3 id="demo-title">Add <code>site/demo.mp4</code> to play here</h3>
+              <p>Autoplaying, muted, looped. No stock footage — a real squat set with the HUD overlay is the whole demo.</p>
+              <p style="margin-top:10px; font-size:11px; color:var(--muted-2)">Until then this card is the placeholder the brief asked for.</p>
+            </div>
+          </div>
+          <div class="demo-caption">
+            <span><span class="live-dot" style="display:inline-block; vertical-align:middle; margin-right:6px" aria-hidden="true"></span> HUD: rep · depth · tempo · TTFT · tok/s · cue</span>
+            <code>main.py --source clip.mp4 --display</code>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- why speed -->
+  <section class="section" id="why">
+    <div class="wrap">
+      <p class="kicker">Why speed matters</p>
+      <h2>Three lines, one budget.</h2>
+      <p class="section-desc">A late cue is a useless cue. RepCoach treats latency as the product requirement, not a footnote.</p>
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-num" aria-hidden="true">1</div>
+          <h3>Before the next rep, or not at all</h3>
+          <p>A squat rep is ~2 s. If the cue arrives after you’ve started descending again, you can’t use it. TTFT is the real deadline.</p>
+        </div>
+        <div class="card">
+          <div class="card-num" aria-hidden="true">2</div>
+          <h3>Median lies — worst decides</h3>
+          <p>One slow cue per set is the one the athlete remembers. We report median <em>and</em> worst, and treat the worst as the budget.</p>
+        </div>
+        <div class="card">
+          <div class="card-num" aria-hidden="true">3</div>
+          <h3>Measure the real path</h3>
+          <p>Mock is for dev. The page shows live endpoint numbers honestly, with failure counts — not a synthetic headline.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- architecture -->
+  <section class="section" id="how">
+    <div class="wrap">
+      <p class="kicker">How it works</p>
+      <h2>Webcam → MediaPipe → rep stats → Kimi/Cerebras → spoken cue.</h2>
+      <p class="section-desc">Four platform seams keep the Windows build portable to Pi. Pose stays on the frame thread; LLM and speech run off-thread so a slow cue never stalls the next rep. One rep → at most one cue, one rep log, one terminal LLM record.</p>
+
+      <div class="arch-wrap" role="img" aria-label="Architecture: capture to pose to angles to rep counter to coach to LLM to speaker, with metrics, HUD, and JSONL logs">
+        <!-- inline SVG diagram — no external image -->
+        <svg viewBox="0 0 860 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="archTitle archDesc">
+          <title id="archTitle">RepCoach architecture</title>
+          <desc id="archDesc">Capture feeds Pose, which feeds Angles and RepCounter, which feeds Coach, which streams to LLM and then Speaker. HUD, Metrics and JSONL logs observe the pipeline. Config comes from env.</desc>
+          <style>
+            .box{fill:var(--svg-box); stroke:var(--svg-stroke); stroke-width:1.2; rx:12}
+            .box-accent{fill:var(--svg-accent); stroke:var(--svg-accent-stroke)}
+            .label{font-family:Inter,system-ui,sans-serif; font-size:11px; font-weight:700; fill:var(--svg-text)}
+            .sub{font-family:JetBrains Mono,monospace; font-size:9px; fill:var(--svg-muted)}
+            .arrow{stroke:var(--svg-arrow); stroke-width:1.4; fill:none; marker-end:url(#ah)}
+            .note-svg{font-family:Inter,sans-serif; font-size:9px; fill:var(--svg-muted); font-style:italic}
+          </style>
+          <defs>
+            <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--svg-arrow)"/></marker>
+            <style>
+              :root{ --svg-box:#ffffff; --svg-stroke:#e8e4de; --svg-text:#1a1a18; --svg-muted:#6b6560; --svg-arrow:#9a9590; --svg-accent:#fff0e6; --svg-accent-stroke:#e8a07a }
+              @media (prefers-color-scheme: dark){
+                :root{ --svg-box:#1c1c18; --svg-stroke:#2e2e28; --svg-text:#f0ece6; --svg-muted:#a8a29c; --svg-arrow:#7a7672; --svg-accent:#2a1a10; --svg-accent-stroke:#6a3a1a }
+              }
+            </style>
+          </defs>
+
+          <!-- top config bar -->
+          <rect x="12" y="10" width="836" height="28" rx="10" fill="var(--svg-box)" stroke="var(--svg-stroke)" stroke-width="1.1" stroke-dasharray="6 5"/>
+          <text x="24" y="28" class="sub">config.py  ·  .env → Settings (safe_dict)  ·  REPCOACH_LLM_MODE / MODEL / API_KEY / POSE_MODEL_PATH</text>
+
+          <!-- row 1: main pipeline -->
+          <!-- capture -->
+          <rect x="12" y="58" width="124" height="58" class="box"/>
+          <text x="74" y="78" text-anchor="middle" class="label">capture</text>
+          <text x="74" y="92" text-anchor="middle" class="sub">OpenCV / file</text>
+          <text x="74" y="104" text-anchor="middle" class="sub">Synthetic (test)</text>
+
+          <!-- pose -->
+          <rect x="156" y="58" width="124" height="58" class="box"/>
+          <text x="218" y="78" text-anchor="middle" class="label">pose</text>
+          <text x="218" y="92" text-anchor="middle" class="sub">MediaPipe Tasks</text>
+          <text x="218" y="104" text-anchor="middle" class="sub">Null / Synthetic</text>
+
+          <!-- angles -->
+          <rect x="300" y="58" width="110" height="58" class="box"/>
+          <text x="355" y="78" text-anchor="middle" class="label">angles + reps</text>
+          <text x="355" y="92" text-anchor="middle" class="sub">EMA · hysteresis</text>
+          <text x="355" y="104" text-anchor="middle" class="sub">depth / tempo</text>
+
+          <!-- coach -->
+          <rect x="430" y="58" width="110" height="58" class="box"/>
+          <text x="485" y="78" text-anchor="middle" class="label">coach</text>
+          <text x="485" y="92" text-anchor="middle" class="sub">feature pack</text>
+          <text x="485" y="104" text-anchor="middle" class="sub">≤10-word guard</text>
+
+          <!-- llm -->
+          <rect x="560" y="58" width="124" height="58" class="box-accent"/>
+          <text x="622" y="78" text-anchor="middle" class="label">llm</text>
+          <text x="622" y="92" text-anchor="middle" class="sub">Mock / Cerebras</text>
+          <text x="622" y="104" text-anchor="middle" class="sub">streaming</text>
+
+          <!-- speak -->
+          <rect x="704" y="58" width="124" height="58" class="box"/>
+          <text x="766" y="78" text-anchor="middle" class="label">speak</text>
+          <text x="766" y="92" text-anchor="middle" class="sub">pyttsx3 / null</text>
+          <text x="766" y="104" text-anchor="middle" class="sub">off-thread</text>
+
+          <!-- arrows top row -->
+          <line x1="136" y1="87" x2="154" y2="87" class="arrow"/>
+          <line x1="280" y1="87" x2="298" y2="87" class="arrow"/>
+          <line x1="410" y1="87" x2="428" y2="87" class="arrow"/>
+          <line x1="540" y1="87" x2="558" y2="87" class="arrow"/>
+          <line x1="684" y1="87" x2="702" y2="87" class="arrow"/>
+
+          <!-- row 2: observers -->
+          <rect x="156" y="146" width="190" height="48" class="box"/>
+          <text x="251" y="166" text-anchor="middle" class="label">session · runtime · runner</text>
+          <text x="251" y="180" text-anchor="middle" class="sub">one rep → one cue · bounded workers</text>
+
+          <rect x="366" y="146" width="150" height="48" class="box"/>
+          <text x="441" y="166" text-anchor="middle" class="label">metrics + HUD</text>
+          <text x="441" y="180" text-anchor="middle" class="sub">TTFT · tok/s · latency</text>
+
+          <rect x="536" y="146" width="160" height="48" class="box"/>
+          <text x="616" y="166" text-anchor="middle" class="label">logs/*.jsonl</text>
+          <text x="616" y="180" text-anchor="middle" class="sub">redacted · summarize_logs.py</text>
+
+          <!-- vertical connectors -->
+          <line x1="355" y1="116" x2="355" y2="146" class="arrow"/>
+          <line x1="485" y1="116" x2="441" y2="146" class="arrow" opacity="0.7"/>
+          <line x1="622" y1="116" x2="616" y2="146" class="arrow" opacity="0.7"/>
+
+          <!-- bottom seam note -->
+          <text x="12" y="218" class="note-svg">Platform seams (ABCs): capture · pose · llm · speak — swap impls, not the loop. Pi port keeps the same contract.</text>
+          <text x="12" y="234" class="note-svg">Frame thread: capture → pose → angles → rep event. Off-thread (single-slot, superseding): LLM stream → speech. Shutdown is deadline-bounded.</text>
+          <text x="12" y="254" class="note-svg">Never commit .env. Settings.safe_dict() is the only printable config. Token counts are ceil(chars/4) estimates.</text>
+
+          <!-- main.py label -->
+          <text x="760" y="44" class="sub">main.py orchestrates</text>
+        </svg>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <span><i style="background:var(--surface)"></i> local / interface</span>
+        <span><i style="background:var(--accent-soft); border-color:color-mix(in srgb, var(--accent) 22%, var(--border))"></i> network (LLM)</span>
+        <span><i style="background:transparent; border-style:dashed"></i> config</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- latency -->
+  <section class="section" id="latency">
+    <div class="wrap">
+      <p class="kicker">Latency</p>
+      <h2>Numbers from <code class="mono">site/data/latency.json</code>.</h2>
+      <p class="section-desc">No number invented. If the JSON is absent, this section reads “pending”. Token counts are <code>ceil(chars/4)</code> estimates — the file says so, and so does the table.</p>
+
+      <div class="lat-grid">
+        <div class="stat-card" id="mockCard">
+          <div class="stat-head">
+            <span class="stat-title">Mock LLM — offline</span>
+            <span class="badge" id="mockBadge">loading…</span>
+          </div>
+          <table aria-label="Mock LLM latency">
+            <thead><tr><th>Metric</th><th>Median</th><th>Worst</th><th>p95</th></tr></thead>
+            <tbody id="mockBody">
+              <tr><td>TTFT</td><td class="mono-num pending">pending</td><td class="mono-num pending">pending</td><td class="mono-num pending">pending</td></tr>
+              <tr><td>Total</td><td class="mono-num pending">pending</td><td class="mono-num pending">pending</td><td class="mono-num pending">pending</td></tr>
+              <tr><td>tok/s</td><td class="mono-num pending">pending</td><td class="mono-num pending">pending</td><td class="mono-num pending">pending</td></tr>
+            </tbody>
+          </table>
+          <p class="note" id="mockNote"></p>
+        </div>
+
+        <div class="stat-card" id="liveCard">
+          <div class="stat-head">
+            <span class="stat-title">Live Kimi via Cerebras</span>
+            <span class="badge" id="liveBadge">loading…</span>
+          </div>
+          <table aria-label="Live LLM latency">
+            <thead><tr><th>Metric</th><th>Value</th><th>Note</th></tr></thead>
+            <tbody id="liveBody">
+              <tr><td>TTFT</td><td class="mono-num pending">pending</td><td class="pending">pending</td></tr>
+              <tr><td>Total</td><td class="mono-num pending">pending</td><td class="pending">pending</td></tr>
+              <tr><td>tok/s</td><td class="mono-num pending">pending</td><td class="pending">pending</td></tr>
+            </tbody>
+          </table>
+          <p class="note" id="liveNote"></p>
+        </div>
+      </div>
+
+      <div class="stat-card" style="margin-top:16px">
+        <div class="stat-head">
+          <span class="stat-title">Pose &amp; camera</span>
+          <span class="badge">measured — see JSON</span>
+        </div>
+        <table aria-label="Pose and camera">
+          <thead><tr><th>Component</th><th>Median / mean</th><th>Worst / note</th></tr></thead>
+          <tbody id="poseBody">
+            <tr><td>Pose (MediaPipe)</td><td class="mono-num pending">pending</td><td class="pending">pending</td></tr>
+            <tr><td>Camera 0</td><td class="mono-num pending">pending</td><td class="pending">pending</td></tr>
+          </tbody>
+        </table>
+        <p class="note" id="poseNote">Load <code>site/data/latency.json</code> for conditions and provenance. Every number on this page comes from there; the page never synthesizes a metric.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- how to run -->
+  <section class="section" id="run">
+    <div class="wrap">
+      <p class="kicker">How to run</p>
+      <h2>From zero to a rep in three commands.</h2>
+      <p class="section-desc">Windows first, Pi next. Mock mode needs no key and no camera — the synthetic path is the CI gate.</p>
+
+      <div class="tabs" role="tablist" aria-label="Platform">
+        <button class="tab" role="tab" aria-selected="true" data-tab="win" id="tab-win">Windows / PowerShell</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="pi" id="tab-pi">Raspberry Pi 5</button>
+      </div>
+
+      <div class="run-grid">
+        <div class="code-card" id="panel-win" role="tabpanel" aria-labelledby="tab-win">
+          <div class="code-head"><strong>Quick start — mock (no key, no camera)</strong> <button class="copy-btn" data-copy="code-win">Copy</button></div>
+<pre><code id="code-win">cd D:\Code\workoutgrader
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip install -e .
+Copy-Item .env.example .env   # keep REPCOACH_LLM_MODE=mock
+
+# headless synthetic — the hard gate
+python scripts/smoke_session.py --synthetic --frames 30 --headless
+
+# full loop on a clip (HUD window)
+python main.py --source clip.mp4 --frames 300 --display
+
+# summarize the run
+python scripts/summarize_logs.py</code></pre>
+        </div>
+        <div class="code-card" id="panel-pi" role="tabpanel" aria-labelledby="tab-pi" hidden>
+          <div class="code-head"><strong>Raspberry Pi 5 — same loop, swapped seams</strong> <button class="copy-btn" data-copy="code-pi">Copy</button></div>
+<pre><code id="code-pi"># Pi port keeps the four seams: capture / pose / speak / llm
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt && pip install -e .
+cp .env.example .env   # set REPCOACH_LLM_MODE, POSE_MODEL_PATH
+
+# synthetic gate (no camera needed)
+python scripts/smoke_session.py --synthetic --frames 30 --headless
+
+# live camera when hardware is present
+python main.py --display
+# --source clip.mp4 still works; same JSONL logs in logs/</code></pre>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head"><strong>Live LLM (when you have a key)</strong> <button class="copy-btn" data-copy="code-live">Copy</button></div>
+<pre><code id="code-live"># .env — never commit this file
+REPCOACH_LLM_MODE=live
+REPCOACH_LLM_MODEL=moonshotai-kimi-k3.1-pro-trial
+REPCOACH_LLM_BASE_URL=https://api.cerebras.ai/v1
+REPCOACH_LLM_API_KEY=...        # Settings.safe_dict() never prints it
+REPCOACH_POSE_MODEL_PATH=models/pose_landmarker_lite.task
+
+# measure the real endpoint (10 streams, polite pause)
+python scripts/smoke_llm_latency.py --n 10 --pause 2
+
+# then run the loop live
+python main.py --source clip.mp4 --display</code></pre>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>Smoke scripts &amp; tests</h3>
+        <p style="margin-bottom:10px">Every boundary has a script. Tests are the gate — no commit lands red.</p>
+        <pre style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:12px; overflow:auto; font-size:12.5px"><code>python -m pytest -q                          # 45 tests: angles · metrics · reps · runtime · session · CLI
+python scripts/smoke_camera.py --synthetic --frames 20
+python scripts/smoke_pose.py --synthetic --frames 5
+python scripts/smoke_llm_latency.py --n 10     # mock by default; live if .env says live
+python scripts/smoke_tts.py --speaker null
+python scripts/summarize_logs.py               # readable summary of logs/*.jsonl</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- limitations -->
+  <section class="section" id="limits">
+    <div class="wrap">
+      <p class="kicker">Honest limitations</p>
+      <h2>Form coach, not medical advice.</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Not a physiotherapist</h3>
+          <p>RepCoach counts squats and nudges form. It does not diagnose, treat, or prevent injury. Use your judgement and a qualified coach for pain or medical concerns.</p>
+        </div>
+        <div class="card">
+          <h3>Live LLM is not demo-ready</h3>
+          <p>Measured 2026-11-22: two successful live calls at 4.37 s and 8.88 s TTFT, 14 failures (429 / timeout). That is 30–60× the mock path and misses the “before next rep” budget. Mock is the honest demo path until model/prompt work lands.</p>
+        </div>
+        <div class="card">
+          <h3>Real-person accuracy still open</h3>
+          <p>Rep counting is exercised on synthetic angles. Real clip accuracy, webcam robustness, and audible TTS need a person in frame and ears in the room — not claimed until measured.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <h3>RepCoach</h3>
+          <p style="margin:0; max-width:48ch">Built for a 24-hour hackathon. The point is the deadline in the loop — a cue that arrives late is a cue that doesn’t exist. <a href="https://github.com">Repository</a> · <a href="#latency">Latency JSON</a> · <a href="data/latency.json">data/latency.json</a></p>
+          <hr class="soft">
+          <p style="margin:0; font-size:12px">Credits: MediaPipe (Google) for pose · Cerebras + Moonshot Kimi for LLM · pyttsx3 for speech · OpenCV for capture. Secrets stay in <code>.env</code> (gitignored); <code>Settings.safe_dict()</code> is the only printable config.</p>
+        </div>
+        <div>
+          <h3>Links</h3>
+          <ul>
+            <li><a href="#how">Architecture</a> — seams, threads, and why pose stays on the frame thread</li>
+            <li><a href="#run">How to run</a> — Windows + Pi, mock → live</li>
+            <li><a href="../docs/DEVLOG.md">DEVLOG</a> — decisions, bugs, measurements (timestamps)</li>
+            <li><a href="../docs/BLOG_NOTES.md">BLOG_NOTES</a> — quotable moments and clip plan</li>
+            <li><a href="../PLAN.md">PLAN</a> · <a href="../docs/MILESTONE5.md">Milestone 5</a> · <a href="../docs/HANDOFF.md">Handoff</a></li>
+          </ul>
+        </div>
+      </div>
+      <p style="margin-top:18px; font-size:11px; color:var(--muted-2)">© 2026 RepCoach. One typeface pair (Inter + JetBrains Mono), one accent, generous whitespace, no stock imagery. Light/dark via <code>prefers-color-scheme</code> + toggle. Self-contained: single HTML file, no build step.</p>
+    </div>
+  </footer>
+</main>
+
+<script>
+// theme toggle: respects system, persists choice
+(function(){
+  const btn=document.getElementById('themeBtn');
+  const icon=document.getElementById('themeIcon');
+  const stored=localStorage.getItem('repcoach-theme');
+  if(stored) document.documentElement.setAttribute('data-theme', stored);
+  function label(){
+    const cur=document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark':'light');
+    icon.textContent = cur==='dark' ? '☾' : '☀';
+    btn.setAttribute('aria-label','Theme: '+cur+' — click to toggle');
+  }
+  label();
+  btn.addEventListener('click', ()=>{
+    const cur=document.documentElement.getAttribute('data-theme');
+    const sysDark=matchMedia('(prefers-color-scheme: dark)').matches;
+    const effective=cur || (sysDark?'dark':'light');
+    const next=effective==='dark'?'light':'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('repcoach-theme', next);
+    label();
+  });
+})();
+
+// demo video: hide fallback if video loads
+(function(){
+  const v=document.getElementById('demoVideo');
+  const fb=document.getElementById('demoFallback');
+  const src=document.getElementById('demoSource');
+  if(!v||!fb) return;
+  function showFallback(show){
+    fb.style.display = show ? 'block' : 'none';
+    v.style.display = show ? 'none' : 'block';
+  }
+  // try to load; if 404/error, keep fallback
+  v.addEventListener('loadeddata', ()=> showFallback(false));
+  v.addEventListener('error', ()=> showFallback(true));
+  // probe: if src 404, error fires; otherwise loadeddata hides fallback
+  // start hidden video, visible fallback until proven playable
+  showFallback(true);
+  // trigger load
+  try{ v.load(); }catch(e){}
+  // if no src file, fetch check
+  fetch(src.getAttribute('src'), {method:'HEAD'}).then(r=>{
+    if(r.ok) { showFallback(false); v.play().catch(()=>{}); }
+    else showFallback(true);
+  }).catch(()=> showFallback(true));
+})();
+
+// tabs
+(function(){
+  const tabs=document.querySelectorAll('[role="tab"]');
+  const panels={ win:document.getElementById('panel-win'), pi:document.getElementById('panel-pi') };
+  tabs.forEach(t=>{
+    t.addEventListener('click', ()=>{
+      tabs.forEach(x=>x.setAttribute('aria-selected','false'));
+      t.setAttribute('aria-selected','true');
+      Object.entries(panels).forEach(([k,el])=>{
+        if(!el) return;
+        el.hidden = (k !== t.dataset.tab);
+      });
+    });
+  });
+})();
+
+// copy buttons
+document.querySelectorAll('.copy-btn').forEach(b=>{
+  b.addEventListener('click', async ()=>{
+    const id=b.getAttribute('data-copy');
+    const el=document.getElementById(id);
+    if(!el) return;
+    const text=el.textContent;
+    try{ await navigator.clipboard.writeText(text); b.textContent='Copied'; setTimeout(()=> b.textContent='Copy', 1400); }
+    catch{ b.textContent='Select to copy'; setTimeout(()=> b.textContent='Copy', 1400); }
+  });
+});
+
+// latency.json rendering — never invents a number
+(function(){
+  const fmt = (n, unit) => {
+    if(n==null || Number.isNaN(n)) return 'pending';
+    if(unit==='ms') return n.toFixed(n>=100 ? 0 : 1)+' ms';
+    if(unit==='tok') return n.toFixed(2);
+    return String(n);
+  };
+  function setPending(tbody){
+    [...tbody.rows].forEach(r=>{
+      [...r.cells].forEach((c,i)=>{ if(i>0) c.textContent='pending'; c.classList.add('pending'); });
+    });
+  }
+  function render(data){
+    // mock
+    const mock=data.mock, live=data.live, pose=data.pose, cam=data.camera;
+    const mockBody=document.getElementById('mockBody');
+    const mockBadge=document.getElementById('mockBadge');
+    const mockNote=document.getElementById('mockNote');
+    if(mock && mock.status){
+      mockBadge.textContent = 'n='+mock.n+' · '+mock.date;
+      mockBadge.className='badge badge-ok';
+      mockBody.innerHTML = ''
+        + '<tr><td>TTFT</td><td class="mono-num">'+fmt(mock.ttft_ms.median,'ms')+'</td><td class="mono-num">'+fmt(mock.ttft_ms.worst,'ms')+'</td><td class="mono-num">'+fmt(mock.ttft_ms.p95,'ms')+'</td></tr>'
+        + '<tr><td>Total</td><td class="mono-num">'+fmt(mock.total_ms.median,'ms')+'</td><td class="mono-num">'+fmt(mock.total_ms.worst,'ms')+'</td><td class="mono-num">'+fmt(mock.total_ms.p95,'ms')+'</td></tr>'
+        + '<tr><td>tok/s</td><td class="mono-num">'+fmt(mock.toks_per_sec.median,'tok')+'</td><td class="mono-num">'+fmt(mock.toks_per_sec.worst,'tok')+'</td><td class="mono-num">'+fmt(mock.toks_per_sec.p95,'tok')+'</td></tr>';
+      mockNote.innerHTML = '<strong>'+mock.label+'</strong> — '+mock.machine+'. Tokens '+mock.tokens_per_cue.min+'–'+mock.tokens_per_cue.max+' per cue (ceil(chars/4) estimate). Worst tok/s = min (lowest rate).';
+    } else {
+      mockBadge.textContent='pending';
+      setPending(mockBody);
+      mockNote.textContent='No mock data in latency.json — pending.';
+    }
+
+    // live
+    const liveBody=document.getElementById('liveBody');
+    const liveBadge=document.getElementById('liveBadge');
+    const liveNote=document.getElementById('liveNote');
+    if(live && live.successes && live.successes.length){
+      const ttfts=live.successes.map(s=>s.ttft_ms).sort((a,b)=>a-b);
+      const totals=live.successes.map(s=>s.total_ms).sort((a,b)=>a-b);
+      const toks=live.successes.map(s=>s.toks_per_sec).sort((a,b)=>a-b);
+      liveBadge.textContent = live.n_success+'/'+live.n_attempts+' ok · '+live.model;
+      liveBadge.className='badge badge-warn';
+      // show per-sample and summary
+      liveBody.innerHTML = ''
+        + '<tr><td>TTFT</td><td class="mono-num">'+ttfts.map(v=>fmt(v,'ms')).join(' · ')+'</td><td>'+live.n_failure+' failed (429/timeout)</td></tr>'
+        + '<tr><td>Total</td><td class="mono-num">'+totals.map(v=>fmt(v,'ms')).join(' · ')+'</td><td>timeout '+live.timeout_s+' s · '+live.endpoint+'</td></tr>'
+        + '<tr><td>tok/s</td><td class="mono-num">'+toks.map(v=>fmt(v,'tok')).join(' · ')+'</td><td>'+live.status+'</td></tr>';
+      liveNote.textContent = live.label+' · '+live.date+' · '+live.machine+'. Samples are from logs; not a statistical median across large n. Heavy rate limiting — see failure_breakdown in JSON.';
+    } else if(live && live.status && live.status.includes('pending')){
+      liveBadge.textContent='pending'; setPending(liveBody);
+      liveNote.textContent='Live endpoint not yet measured — pending.';
+    } else {
+      // still render pending rows but keep structure
+      liveBadge.textContent = live ? (live.n_success+'/'+live.n_attempts+' · '+live.status) : 'pending';
+      if(!live || !live.successes || !live.successes.length){
+        // keep pending message
+        liveBody.innerHTML = '<tr><td>TTFT</td><td class="mono-num pending">pending</td><td class="pending">'+(live? live.status : 'no data')+'</td></tr>'
+          + '<tr><td>Total</td><td class="mono-num pending">pending</td><td class="pending">—</td></tr>'
+          + '<tr><td>tok/s</td><td class="mono-num pending">pending</td><td class="pending">for tok/s worst = min</td></tr>';
+        liveNote.textContent = live ? live.status : 'No live data in latency.json — pending.';
+      }
+    }
+
+    // pose & camera
+    const poseBody=document.getElementById('poseBody');
+    const poseNote=document.getElementById('poseNote');
+    if(pose || cam){
+      let rows='';
+      if(pose) rows += '<tr><td>'+pose.label+'</td><td class="mono-num">'+fmt(pose.mean_ms_per_frame,'ms')+' / '+pose.fps+' FPS</td><td>'+pose.conditions+' · '+pose.status+'</td></tr>';
+      if(cam) rows += '<tr><td>'+cam.label+'</td><td class="mono-num">'+fmt(cam.mean_ms_per_frame,'ms')+' mean · '+cam.median_fps+' FPS median</td><td>worst '+fmt(cam.worst_ms_per_frame,'ms')+' ('+cam.note+')</td></tr>';
+      poseBody.innerHTML = rows;
+      if(poseNote) poseNote.textContent = 'Generated '+(data.generated_at||'')+' from '+(data.source||'logs')+'. '+ (data.notes||'');
+    }
+  }
+
+  function renderPending(reason){
+    ['mockBadge','liveBadge'].forEach(id=>{
+      const el=document.getElementById(id);
+      if(el){ el.textContent='pending'; el.className='badge'; }
+    });
+    [['mockBody',3],['liveBody',3],['poseBody',2]].forEach(([id])=>{
+      const tb=document.getElementById(id);
+      if(tb) setPending(tb);
+    });
+    const mn=document.getElementById('mockNote');
+    const ln=document.getElementById('liveNote');
+    if(mn) mn.textContent = reason;
+    if(ln) ln.textContent = reason;
+  }
+
+  fetch('data/latency.json', {cache:'no-store'})
+    .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(render)
+    .catch(err=>{
+      renderPending('latency.json not available ('+err.message+') — showing pending. Add site/data/latency.json to publish numbers.');
+    });
+})();
+</script>
+</body>
+</html>
