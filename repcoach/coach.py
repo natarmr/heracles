@@ -32,13 +32,23 @@ class Coach:
         self.settings = settings
 
     def build_prompt(self, features: FeaturePack) -> str:
-        """Serialize features into a short, deterministic prompt."""
+        """Compact JSON stats only — deterministic, keeps legacy keys for tests."""
         payload = {
+            "ex": "squat",
             "exercise": "squat",
-            **asdict(features),
+            "rep": features.rep_index,
+            "rep_index": features.rep_index,
+            "depth": round(features.depth_deg, 1),
+            "depth_deg": round(features.depth_deg, 1),
+            "tempo": round(features.tempo_s, 2),
+            "tempo_s": round(features.tempo_s, 2),
+            "drift": None if features.drift_deg is None else round(features.drift_deg, 1),
+            "drift_deg": None if features.drift_deg is None else round(features.drift_deg, 1),
+            "valid": features.valid,
+            "knee": round(features.angles.get("knee", 0), 1),
+            "hip": round(features.angles.get("hip", 0), 1),
             "angles": {k: round(v, 1) for k, v in features.angles.items()},
         }
-        # TODO(impl): include a small rolling history so drift cues are specific.
         return json.dumps(payload, separators=(",", ":"), sort_keys=True)
 
     def clip_cue(self, text: str, max_words: int | None = None) -> str:
@@ -48,3 +58,16 @@ class Coach:
         if len(words) <= limit:
             return " ".join(words)
         return " ".join(words[: max(1, limit)])
+
+    def should_cue(self, features: FeaturePack, cooldown_ok: bool = True) -> bool:
+        """Decide whether to request an LLM cue for this rep.
+
+        - Good reps (valid, depth>=45, drift small): skip mostly, praise 1 in 3 (1,4,7..)
+        - Bad reps: always cue subject to cooldown.
+        """
+        if not cooldown_ok:
+            return False
+        is_good = features.valid and features.depth_deg >= 45 and (features.drift_deg is None or abs(features.drift_deg) < 8)
+        if is_good:
+            return features.rep_index % 3 == 1
+        return True

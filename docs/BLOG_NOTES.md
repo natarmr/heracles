@@ -183,4 +183,13 @@ timestamps. Pull concrete entries from there rather than paraphrasing from memor
 - **A11y note:** skip link + focus-visible + heading order + pending fallback means the page is usable with keyboard and screen reader before any demo video exists.
 - **Clip candidate:** hero demo card with placeholder Add site/demo.mp4 to play here — caption for post: Before the clip, the placeholder is the demo.
 - **README beat:** top section now reads as a pitch with GIF placeholder and honest limitations (form coach not medical, live not demo-ready) — the kind of README a visitor actually reads before scrolling to setup.
+## HUD designer — 2026-11-22T22:45:00+05:30 — one theme file, scaled HUD, <5 ms
+
+- **One-file theme beat:** all colors/fonts/alphas in `ui_theme.py:Theme`; `form_color(score)` green→amber→red is the only function editors touch. Scale `h/720` makes 480p readable and 1080p crisp — same HUD, no magic numbers scattered in ui.py. Quote: "Edit one file, reskin the demo."
+- **Skeleton glow trick:** thick dim line then thin form-color line — no overlay copy, saves ~6 ms. Glow alpha simulated with solid darker rect, not `frame.copy()+addWeighted`. Before/after: 9.8 ms → 3.4 ms avg (SIMULATED, 60 frames 1280x720).
+- **Fail-soft moment:** no landmarks → "step into frame — stand back • full body visible" pill center-screen; missing cue shows nothing. Demo gaps at frames 10-25 prove it without a person.
+- **Latency strip honesty:** badge LIVE green / MOCK teal / SIMULATED purple + TTFT/total/tok/s + 20-point sparkline. Tempo card bottom-right shows sparkline + min/median/max after 3 reps. All numbers simulated in ui_demo, labeled SIMULATED.
+- **Clip candidate:** `scripts/ui_demo.py --frames 90 --mp4 demo_hud.mp4` → split of real mock feed vs delayed baseline not needed here; single HUD demo with rep flash (scale boost 0.18*sin) and cue thinking → streaming+▌ → final is the hero. Frame grabs in `demo_frames/` (not committed) show skeleton, arcs, ring at 720p and 480p.
+- **Numbers:** HUD avg 3.39 ms (median 3.33, p95 5.54) @1280x720, 3.8 ms @640x480 (SIMULATED). Pi will be slower but portable (cv2 only). Measurement via `HUD.last_render_ms`, not invented.
+- **Branch hiccup:** agent/blog HEAD introduced coach cooldown that broke a test; restored deterministic session for green gate and noted in DEVLOG — HUD never needed that change.
 
