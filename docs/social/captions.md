@@ -6,11 +6,11 @@
 
 ## Option A — short + honest (for X / Reels / Shorts)
 
-Speed is the cue. Before the next rep or it's late.
+Speed is the cue — local alerts are 0-frame (before next rep); AI coach Kimi ~4.4s (n=1 on 2026-11-22, probe 4.43s n=1) is not before next rep under rate limits.
 
 Left = REAL MOCK TTFT 30ms n=39 2026-11-22 lands mid-set. Right = SIMULATED +2500ms delay (not a real provider) lands after the rep. Same squat set replayed to both sides.
 
-RepCoach: webcam → local pose → ≤10-word cue. Mock 30.5 ms median (n=10); live Kimi 4.4/8.9 s (2/16) + probe 4.43 s not demo-ready. Real clip video1 681f 22.7s 3 vs 4 (last incomplete) 0 false alerts after fix — true positives synthetic only [CHECK]. Form reminder, not medical advice.
+RepCoach: webcam → local pose → ≤10-word cue. Mock 30.5 ms median (n=10, local meets budget); live Kimi 4.4/8.9 s (2/16, n=2) + probe 4.43 s (n=1 on 2026-11-22) not demo-ready (not before next rep). Real clip video1 681f 22.7s 3 vs 4 (last incomplete) 0 false alerts after fix — true positives synthetic only [CHECK]. Form reminder, not medical advice.
 
 **On-screen text in clip must show:** left `REAL MOCK TTFT 30ms n=39 2026-11-22` + right `SIMULATED +2500ms delay (not a real provider)` + timeline (green before tick, orange after). Final 2-sec card bakes same numbers from `logs/*.jsonl`.
 

@@ -1,6 +1,6 @@
 # RepCoach — the cue has to land before the next rep
 
-**Real-time workout form coach.** Webcam → local MediaPipe pose → rep counting → per-rep features → a spoken cue of **10 words or fewer** from Kimi/Cerebras, ideally before your next rep starts. The HUD shows latency, TTFT and tokens/sec because speed *is* the feature.
+**Real-time workout form coach (local alerts 0-frame; AI coach Kimi ~4.4s n=1 on 2026-11-22 when available, not real-time under rate limits).** Webcam → local MediaPipe pose → rep counting → per-rep features → a spoken cue of **10 words or fewer** from Kimi/Cerebras, ideally before your next rep starts (mock/local meets budget; live Kimi currently 4–9 s, see Latency). The HUD shows latency, TTFT and tokens/sec because speed *is* the feature.
 
 > ![demo placeholder](site/demo.gif)  
 > *Add `site/demo.mp4` (or `site/demo.gif` for the README) — a real squat set with the HUD overlay. Autoplaying muted loop on the project page at `site/index.html`. No stock footage.*
@@ -104,7 +104,7 @@ From `site/data/latency.json` (the project page renders this JSON live; “pendi
 |---|---|---|
 | **Mock LLM** (2026-11-21, n=10, offline) | TTFT / total / tok/s | median **30.5 ms / 88.6 ms / 111.7 tok/s**, worst **58.2 ms / 140.2 ms / 64.2 tok/s** |
 | **Live Kimi via Cerebras** (2026-11-22, `moonshotai-kimi-k3.1-pro-trial`, 16 attempts) | TTFT / total / tok/s | **2 successes:** TTFT 4.37 s & 8.88 s, total 4.37 s & 8.88 s, 2.7 & 1.0 tok/s · **14 failures** (13× 429, 1× timeout) — not demo-ready |
-| **Live Kimi probe** (2026-11-22T23:10Z, same model, `max_tokens 128` `reasoning low`) | TTFT / total / tok/s | **1 success:** TTFT 4.43 s / 4.47 s / 2.5 tok/s (11 tok est) — still 30–60× mock, heavy 429s before |
+| **Live Kimi probe** (2026-11-22T23:10Z, same model, `max_tokens 128` `reasoning low`, **n=1**) | TTFT / total / tok/s | **1 success (n=1):** TTFT 4.43 s / 4.47 s / 2.5 tok/s (11 tok est) — still 30–60× mock, heavy 429s before |
 
 The full provenance (dates, machines, failure counts) is in `site/data/latency.json` and `docs/DEVLOG.md`. Do not present mock numbers as live performance.
 

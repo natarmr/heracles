@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="RepCoach — real-time workout form coach. Webcam to MediaPipe to rep stats to a spoken cue in ≤10 words, before your next rep.">
+<meta name="description" content="RepCoach — real-time local alerts (0-frame) + AI coach Kimi (~4.4s n=1 when available). Webcam to MediaPipe to rep stats to a spoken cue in ≤10 words.">
 <title>RepCoach — the cue has to land before the next rep</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -281,7 +281,7 @@ hr.soft{border:none; border-top:1px solid var(--border); margin:18px 0}
           <h1>The cue has to land <span>before the next rep.</span></h1>
           <p class="lead">
             RepCoach watches your squat through the webcam, counts reps locally with MediaPipe,
-            and speaks a coaching cue of <strong>10 words or fewer</strong> — fast enough to be useful mid-set.
+            and speaks a coaching cue of <strong>10 words or fewer</strong> — local alerts are 0-frame (instant); AI coach Kimi is ~4.4s n=1 on 2026-11-22 when available (not real-time under rate limits, see Latency).
             The HUD shows the numbers that matter: latency, TTFT, tokens/sec.
           </p>
           <div class="hero-ctas">
