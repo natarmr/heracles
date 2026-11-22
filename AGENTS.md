@@ -11,13 +11,13 @@ Scaffold-only hackathon repo. Read `PLAN.md` before changing code.
 ## Commands (verified)
 - No `python` on PATH on this Windows box. Use `py -3.12` or `.\.venv\Scripts\python.exe`; the venv already has all deps installed. Alternatively activate it with `.\.venv\Scripts\Activate.ps1` (may need `Set-ExecutionPolicy -Scope Process Bypass` once).
 - Fallback runner: if the venv is unusable in an isolated Windows account, use the gitignored repo-local `.\.tools\python\python.exe` (embedded Python 3.12.10, pytest 9.2.0). The executable is inside the `python\` folder — it is NOT at `.tools\python.exe`. Both runners passed the full suite on 2026-11-22.
-- No CI, lint, typecheck or lockfile. Verification = `python -m pytest -q` (38 tests: 9 angles + 5 metrics + 9 reps + 8 runtime + 7 session) plus smoke scripts. `pyproject.toml` already sets `addopts = -q`.
+- No CI, lint, typecheck or lockfile. Verification = `python -m pytest -q` (45 tests: 9 angles + 5 metrics + 9 reps + 9 runtime + 7 session + 6 CLI) plus smoke scripts. `pyproject.toml` already sets `addopts = -q`.
 - Focused tests: `python -m pytest tests/test_reps.py -q`, or `python -m pytest tests/test_reps.py::test_full_squat_counts_exactly_one_rep -q`.
-- Run scripts from the repo root: `python scripts/smoke_camera.py --synthetic --frames 20`, `python scripts/smoke_pose.py --synthetic --frames 5`, `python scripts/smoke_llm_latency.py --n 10`, `python scripts/smoke_tts.py --speaker null`, `python scripts/summarize_logs.py`.
+- Run scripts from the repo root: `python scripts/smoke_camera.py --synthetic --frames 20`, `python scripts/smoke_pose.py --synthetic --frames 5`, `python scripts/smoke_llm_latency.py --n 10`, `python scripts/smoke_tts.py --speaker null`, `python scripts/smoke_session.py --synthetic --frames 30 --headless`, `python scripts/summarize_logs.py`.
 - `smoke_llm_latency.py` appends redacted JSONL to `logs/` (relative to cwd); `--no-log` disables it. `--source` overrides `.env` on main and camera scripts.
 
 ## Architecture gotchas
-- Platform seams are ABC interfaces in `capture.py`, `pose.py`, `speak.py`, `llm.py`, each with a mock/null implementation in the same module. `angles.py`, `reps.py`, `metrics.py`, `config.py` are real; `coach.py` is partial; `main.py`, `server.py`, `ui.py` are stubs.
+- Platform seams are ABC interfaces in `capture.py`, `pose.py`, `speak.py`, `llm.py`, each with a mock/null implementation in the same module. `angles.py`, `reps.py`, `metrics.py`, `config.py` are real; `main.py` + `runner.py` wire the milestone-5 loop; `coach.py` is partial; `server.py` is a stub and `ui.py` a minimal HUD.
 - MediaPipe 1.2.3 is installed and removed `mp.solutions`; `pose.py` detects legacy vs Tasks API at runtime. Tasks mode needs `REPCOACH_POSE_MODEL_PATH` — the model is already at `models/pose_landmarker_lite.task` (gitignored); don't re-download. Without it, `smoke_pose.py` SKIPs with guidance.
 - Redaction trap: never add a bare `token` or `auth` alternative to `_SECRET_KEY_PATTERN` in `metrics.py` — it matches our own `tokens`/`tokens_per_sec` keys and silently replaces measurements with `[REDACTED]`. Regression test: `tests/test_metrics.py`.
 - If `summarize_logs.py` raises `ValueError: could not convert string to float: '[REDACTED]'`, the log was written by the old regex; delete `logs/` and re-run the smoke script.

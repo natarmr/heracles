@@ -283,3 +283,40 @@ generation should log `generated` instead of `cancelled`; no code was changed.
 and live Cerebras/Kimi latency remain blockers. `scripts/smoke_session.py` and
 end-to-end CLI tests are still absent; this entry does not claim they exist.
 
+---
+
+## 2026-11-22T14:37:24+05:30 — Fix the full shutdown wait for work never queued
+
+**Problem.** The first headless synthetic session took ~2.1 s for 21 frames,
+with about a second between the rep record and the LLM record. Nothing was slow:
+`CoachingPipeline.finish()` was waiting out its whole `timeout=1.0` on
+`_speech_done`. That event is created unset and is only set when speech is
+queued or cancelled; when a cue is marked cancelled before speech is queued, no
+code ever sets it, so every clean shutdown paid the full timeout.
+
+**Fix.** Initialise both `_generation_done` and `_speech_done` as set — no work
+is in flight when a pipeline is created. Workers still clear them when work
+actually starts, and the bounded timeout still applies to genuinely stuck work.
+Added `test_clean_shutdown_does_not_wait_for_work_that_was_never_queued`. Clean
+synthetic sessions now finish in roughly a tenth of a second instead of two.
+
+## 2026-11-22T14:38:00+05:30 — Milestone 5 integration verified
+
+**Evidence.** `python -m pytest` → **45 passed** (9 angles + 5 metrics + 9 reps
++ 9 runtime + 7 session + 6 CLI). The hard gate is now an executable script:
+`scripts/smoke_session.py --synthetic --frames 30 --headless` exited 0 with
+`status=ok`, 30 frames, 1 rep, 1 cue and a `PASS:` line. New CLI tests cover flag
+validation, synthetic end-to-end logging, empty-source and component-error
+cleanup, and the smoke script itself.
+
+**Log inspection.** `scripts/summarize_logs.py` read the generated JSONL with
+no warnings and no secret values: 1 rep, 1 LLM call, TTFT median 30.22 ms,
+total 97.04 ms, 113.35 tok/s on one offline mock call. These are mock/synthetic
+numbers only — not squat accuracy and not live endpoint latency.
+
+**Accepted limitation.** A complete cue generated just before shutdown is still
+logged `cancelled` / `superseded_or_shutdown_before_delivery`. That is the
+documented rule for undelivered late work; changing it is a separate decision,
+not part of this verification. Real clip accuracy, real TTS audibility and live
+Cerebras/Kimi latency remain the demo blockers.
+

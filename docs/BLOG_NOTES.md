@@ -126,3 +126,19 @@ timestamps. Pull concrete entries from there rather than paraphrasing from memor
   list of what has not been measured yet."
 - Still true at handoff: the real Kimi/Cerebras TTFT is unmeasured, so the
   headline latency number in the post must wait for a live run.
+
+## Milestone 5 integration — 2026-11-22T14:38:00+05:30
+
+- **Numbers (mock + synthetic only, 30 frames, one rep).** 45 tests pass.
+  Headless `smoke_session.py` exits 0; one rep, one cue, TTFT 30.22 ms,
+  total 97.04 ms, 113.35 tok/s. This proves the loop is wired and the log is
+  honest — it does **not** prove squat accuracy or live API speed.
+- **New "surprising bug" candidate: the one-second non-event.** A clean session
+  spent ~1 s in shutdown waiting for a speech-completion signal that could
+  never arrive, because no speech was ever queued. Two `Event`s now start as
+  set ("nothing in flight"), and a synthetic session dropped from ~2.1 s to
+  ~0.1 s. Good line: "The slowest part of the coaching loop was a signal
+  waiting for work that did not exist."
+- **Clip candidate:** `pytest` 45 dots, then `smoke_session.py --headless`
+  printing `PASS: ... reps=1 llm_calls=1`, then `summarize_logs.py` — the full
+  chain from code to replayable data in three commands.
