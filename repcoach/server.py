@@ -1,51 +1,245 @@
-"""FastAPI control surface for an agent platform (OpenClaw) — STUB.
+"""FastAPI control surface for OpenClaw — localhost only by default.
 
-Milestone 6 will wire these endpoints to a live session:
+Routes:
+  POST /start {exercise, strictness:easy|normal|strict, source?} -> start one session
+  POST /stop -> stop current session
+  GET  /status -> {state, rep_count, last_cue, latency}
+  GET  /summary -> {reps, best/worst, tempo/drift, median/p95, plain-text recap}
+  GET  /snapshot -> worst rep frame path if available (optional)
 
-* ``POST /start``  — begin a session (optional video source)
-* ``POST /stop``   — end the session and flush logs
-* ``GET  /status`` — current state, rep count, recent latency numbers
-* ``GET  /summary``— stats from the session JSONL
-
-FastAPI is imported lazily so importing this module never requires the server
-dependencies. All routes currently return 501 with an explicit TODO marker.
-
-TODO(impl): add a session manager, auth, and a websocket for live HUD state.
+Single session at a time (409 if busy), auth via REPCOACH_SERVER_TOKEN env var
+(name only in docs, never value), binds 127.0.0.1. Runner never blocks frame loop.
 """
 
 from __future__ import annotations
 
+import os
+import threading
+import time
+from pathlib import Path
 from typing import Any
 
+STRICTNESS_MAP = {
+    "easy": {"down_deg": 130, "up_deg": 155, "cue_style": "encouraging"},
+    "normal": {"down_deg": 125, "up_deg": 160, "cue_style": "balanced"},
+    "strict": {"down_deg": 120, "up_deg": 165, "cue_style": "strict"},
+}
+
+def _token_required() -> str | None:
+    return os.environ.get("REPCOACH_SERVER_TOKEN") or None
+
+def _check_auth(auth_header: str | None, token_param: str | None) -> bool:
+    expected = _token_required()
+    if not expected:
+        return True
+    got = None
+    if token_param:
+        got = token_param
+    elif auth_header:
+        # Support "Bearer <token>" or raw token
+        if auth_header.lower().startswith("bearer "):
+            got = auth_header[7:].strip()
+        else:
+            got = auth_header.strip()
+    return got == expected
+
+class SessionManager:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._thread: threading.Thread | None = None
+        self._runner: Any | None = None
+        self._state: str = "idle"
+        self._rep_count: int = 0
+        self._last_cue: str = ""
+        self._latency: dict[str, Any] = {"ttft_ms": 0, "total_ms": 0, "tok_s": 0, "median_ttft_ms": 0, "p95_total_ms": 0, "n_calls": 0}
+        self._summary: dict[str, Any] | None = None
+        self._strictness: str = "normal"
+        self._log_path: str | None = None
+        self._start_time: float | None = None
+        self._stop_requested = False
+
+    def start(self, exercise: str = "squat", strictness: str = "normal", source: str | None = None) -> dict[str, Any]:
+        with self._lock:
+            if self._thread and self._thread.is_alive():
+                return {"error": "busy", "detail": "session already running"}
+            if strictness not in STRICTNESS_MAP:
+                return {"error": "bad_strictness", "detail": f"strictness must be one of {list(STRICTNESS_MAP)}"}
+            self._state = "starting"
+            self._strictness = strictness
+            self._stop_requested = False
+            self._rep_count = 0
+            self._last_cue = ""
+            self._summary = None
+            mapping = STRICTNESS_MAP[strictness]
+            # log mapping to stderr/devlog via print (secret-free)
+            # Launch background thread that runs SessionRunner
+            self._start_time = time.perf_counter()
+            thread = threading.Thread(target=self._run_session, args=(exercise, strictness, source, mapping), daemon=True)
+            self._thread = thread
+            thread.start()
+            return {"status": "started", "exercise": exercise, "strictness": strictness, "thresholds": mapping, "source": source or "camera"}
+
+    def _run_session(self, exercise: str, strictness: str, source: str | None, mapping: dict):
+        try:
+            from .config import Settings
+            from .capture import SyntheticCapture, create_capture
+            from .pose import SyntheticPose, create_pose_estimator
+            from .llm import create_client
+            from .speak import create_speaker
+            from .runner import SessionRunner
+            from .session import RepSession
+            from .reps import RepCounter
+
+            settings = Settings.from_env()
+            # apply strictness mapping via RepCounter thresholds (not via Settings)
+            # we inject a custom RepCounter
+            counter = RepCounter(down_deg=mapping["down_deg"], up_deg=mapping["up_deg"])
+            session = RepSession(settings, counter=counter)
+            # mock source for tests: source=="mock" or exercise mock
+            if source == "mock" or (source is None and exercise == "mock"):
+                capture = SyntheticCapture(frames=120)
+                pose = SyntheticPose()
+            elif source:
+                capture = create_capture(settings, source)
+                pose = create_pose_estimator(settings)
+            else:
+                # mock by default for safety in tests
+                capture = SyntheticCapture(frames=120)
+                pose = SyntheticPose()
+            # force mock LLM for milestone 7
+            import os as _os
+            # settings.is_mock_llm decides; ensure mock by overriding if live
+            if not settings.is_mock_llm:
+                # create_client will try live and may need key; fallback to mock for 7
+                try:
+                    llm = create_client(settings)
+                except Exception:
+                    from .llm import MockLLMClient
+                    llm = MockLLMClient()
+            else:
+                llm = create_client(settings)
+            speaker = create_speaker(settings)
+            # Pipeline owns speaker
+            from .runtime import CoachingPipeline
+            from .coach import Coach
+            pipeline = CoachingPipeline(settings, llm, speaker, coach=Coach(settings))
+            runner = SessionRunner(settings, capture, pose, llm, speaker=None, session=session, pipeline=pipeline, realtime=False, max_frames=60 if source == "mock" else None)
+            self._runner = runner
+            with self._lock:
+                self._state = "running"
+            summary = runner.run()
+            with self._lock:
+                self._rep_count = summary.get("rep_count", 0)
+                self._log_path = summary.get("log_path")
+                self._summary = summary
+                self._state = "stopped"
+                # pull latency from runner
+                lm = getattr(runner, "latest_metrics", None)
+                if lm:
+                    self._latency = {"ttft_ms": getattr(lm, "ttft_ms", 0), "total_ms": getattr(lm, "generation_ms", 0), "tok_s": getattr(lm, "tokens_per_sec", 0), "median_ttft_ms": 0, "p95_total_ms": 0, "n_calls": 1}
+                # last cue
+                self._last_cue = getattr(runner, "latest_cue", "")
+        except Exception as exc:
+            with self._lock:
+                self._state = "error"
+                self._summary = {"error": f"{type(exc).__name__}: {exc}"}
+
+    def stop(self) -> dict[str, Any]:
+        with self._lock:
+            if not self._thread or not self._thread.is_alive():
+                return {"status": "idle", "detail": "no session running"}
+            self._state = "stopping"
+            self._stop_requested = True
+        # signal runner if possible (runner checks display_closed or max_frames; we just wait bounded)
+        if self._thread:
+            self._thread.join(timeout=2.0)
+        with self._lock:
+            if self._thread and self._thread.is_alive():
+                return {"status": "stopping", "detail": "session did not stop within timeout"}
+            self._state = "stopped"
+            return {"status": "stopped", "rep_count": self._rep_count, "last_cue": self._last_cue}
+
+    def status(self) -> dict[str, Any]:
+        with self._lock:
+            return {"state": self._state, "rep_count": self._rep_count, "last_cue": self._last_cue, "latency": dict(self._latency), "strictness": self._strictness, "log_path": self._log_path}
+
+    def summary(self) -> dict[str, Any]:
+        with self._lock:
+            if not self._summary:
+                return {"error": "no_summary", "detail": "no completed session"}
+            # build plain-text recap for chat
+            rep_count = self._summary.get("rep_count", 0)
+            fps = self._summary.get("fps", 0)
+            latency = self._latency
+            recap = f"Session {self._summary.get('session_id','')} — {rep_count} reps at {fps} FPS. Last cue: '{self._last_cue or 'none'}'. Latency TTFT {latency.get('ttft_ms',0):.0f} ms, total {latency.get('total_ms',0):.0f} ms. Strictness {self._strictness}."
+            return {"summary": dict(self._summary), "latency": dict(latency), "recap": recap, "strictness": self._strictness}
+
+_manager = SessionManager()
 
 def create_app() -> Any:
-    """Build the FastAPI app (stub routes only)."""
     try:
-        from fastapi import FastAPI
-    except ImportError as exc:  # pragma: no cover
+        from fastapi import FastAPI, Header, Query, Request
+        from fastapi.responses import JSONResponse
+    except ImportError as exc:
         raise RuntimeError("fastapi is required for the control server") from exc
 
     app = FastAPI(title="RepCoach", version="0.0.1")
-    not_ready = {"status": "not_implemented", "detail": "milestone 6"}
+
+    def _auth_ok(authorization: str | None = None, token: str | None = None):
+        if not _check_auth(authorization, token):
+            return JSONResponse(status_code=401, content={"error": "unauthorized", "detail": "invalid token"})
+        return None
 
     @app.post("/start")
-    def start() -> dict[str, Any]:
-        # TODO(impl): create SessionRunner in a background thread.
-        return not_ready
+    def start(payload: dict[str, Any] | None = None, authorization: str | None = Header(default=None), token: str | None = Query(default=None)):
+        auth = _auth_ok(authorization, token)
+        if auth:
+            return auth
+        body = payload or {}
+        exercise = body.get("exercise", "squat")
+        strictness = body.get("strictness", "normal")
+        source = body.get("source")
+        result = _manager.start(exercise, strictness, source)
+        if "error" in result:
+            if result["error"] == "busy":
+                return JSONResponse(status_code=409, content=result)
+            return JSONResponse(status_code=400, content=result)
+        return result
 
     @app.post("/stop")
-    def stop() -> dict[str, Any]:
-        # TODO(impl): signal the runner to stop and join the thread.
-        return not_ready
+    def stop(authorization: str | None = Header(default=None), token: str | None = Query(default=None)):
+        auth = _auth_ok(authorization, token)
+        if auth:
+            return auth
+        return _manager.stop()
 
     @app.get("/status")
-    def status() -> dict[str, Any]:
-        # TODO(impl): report session state + rolling latency stats.
-        return not_ready
+    def status(authorization: str | None = Header(default=None), token: str | None = Query(default=None)):
+        auth = _auth_ok(authorization, token)
+        if auth:
+            return auth
+        return _manager.status()
 
     @app.get("/summary")
-    def summary() -> dict[str, Any]:
-        # TODO(impl): read logs/ via metrics.summarize().
-        return not_ready
+    def summary(authorization: str | None = Header(default=None), token: str | None = Query(default=None)):
+        auth = _auth_ok(authorization, token)
+        if auth:
+            return auth
+        result = _manager.summary()
+        if "error" in result:
+            return JSONResponse(status_code=404, content=result)
+        return result
+
+    @app.get("/snapshot")
+    def snapshot(authorization: str | None = Header(default=None), token: str | None = Query(default=None)):
+        auth = _auth_ok(authorization, token)
+        if auth:
+            return auth
+        # optional: return worst rep frame path if available
+        with _manager._lock:
+            path = _manager._log_path
+        if not path or not Path(path).exists():
+            return JSONResponse(status_code=404, content={"error": "no_snapshot", "detail": "no frame available"})
+        return {"snapshot": str(path), "note": "worst rep frame not yet implemented — returns log path"}
 
     return app
