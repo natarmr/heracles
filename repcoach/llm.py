@@ -32,6 +32,15 @@ MOCK_CUES = (
     "Brace your core, lower with control.",
 )
 
+# Cue generation budget: must leave room for content after reasoning tokens.
+# Kimi/Cerebras reasoning models can consume the token budget with internal
+# reasoning/thinking before emitting content; if max_tokens is too small
+# (e.g. 16-32) the reply arrives with empty content and is useless.
+# We set max_tokens >=128 (256 here) and request low reasoning effort so the
+# short 10-word cue is produced reliably. See DEVLOG 2026-11-22 compliance guard.
+CUE_MAX_TOKENS = 256
+CUE_REASONING_EFFORT = "low"
+
 # Retry policy constants
 MAX_RETRY_AFTER_S = 5.0
 RETRY_TIMEOUT_CAP_S = 3.0
@@ -258,6 +267,7 @@ class LiveLLMClient(LLMClient):
     """Minimal OpenAI-compatible streaming client (Cerebras-compatible)."""
 
     def __init__(self, settings: Settings) -> None:
+        settings.assert_kimi_guard()
         try:
             from openai import OpenAI
         except ImportError as exc:  # pragma: no cover - depends on local install
@@ -288,6 +298,9 @@ class LiveLLMClient(LLMClient):
 
         def _do_stream(timeout_s: float) -> Iterator[str]:
             # Create a per-attempt client with short timeout if needed
+            # Cue budget: max_tokens >=128 and low reasoning effort so content remains
+            # after reasoning tokens (see CUE_MAX_TOKENS / CUE_REASONING_EFFORT).
+            _extra = {"reasoning_effort": CUE_REASONING_EFFORT}
             if timeout_s != float(self._settings.llm_timeout_s):
                 try:
                     from openai import OpenAI
@@ -304,18 +317,44 @@ class LiveLLMClient(LLMClient):
                             {"role": "user", "content": prompt},
                         ],
                         stream=True,
+                        max_tokens=CUE_MAX_TOKENS,
+                        extra_body=_extra,
+                    )
+                except TypeError:
+                    # Fallback for clients that reject extra_body/max_tokens
+                    resp = tmp.chat.completions.create(  # type: ignore
+                        model=self._model,
+                        messages=[
+                            {"role": "system", "content": SYSTEM_PROMPT},
+                            {"role": "user", "content": prompt},
+                        ],
+                        stream=True,
+                        max_tokens=CUE_MAX_TOKENS,
                     )
                 except Exception:
                     raise
             else:
-                resp = self._client.chat.completions.create(
-                    model=self._model,
-                    messages=[
-                        {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": prompt},
-                    ],
-                    stream=True,
-                )
+                try:
+                    resp = self._client.chat.completions.create(
+                        model=self._model,
+                        messages=[
+                            {"role": "system", "content": SYSTEM_PROMPT},
+                            {"role": "user", "content": prompt},
+                        ],
+                        stream=True,
+                        max_tokens=CUE_MAX_TOKENS,
+                        extra_body=_extra,
+                    )
+                except TypeError:
+                    resp = self._client.chat.completions.create(  # type: ignore
+                        model=self._model,
+                        messages=[
+                            {"role": "system", "content": SYSTEM_PROMPT},
+                            {"role": "user", "content": prompt},
+                        ],
+                        stream=True,
+                        max_tokens=CUE_MAX_TOKENS,
+                    )
             for chunk in resp:
                 if not chunk.choices:
                     continue
@@ -363,4 +402,5 @@ def create_client(settings: Settings) -> LLMClient:
     """Return the mock or live client selected by settings."""
     if settings.is_mock_llm:
         return MockLLMClient()
+    settings.assert_kimi_guard()
     return LiveLLMClient(settings)

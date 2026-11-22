@@ -25,6 +25,11 @@ PREFIX = "REPCOACH_"
 _TRUTHY = {"1", "true", "yes", "on", "y"}
 
 
+def is_kimi_model(model: str) -> bool:
+    """Return True iff model id contains 'kimi' (case-insensitive)."""
+    return "kimi" in (model or "").lower()
+
+
 def _get(env: Mapping[str, str], name: str, default: str) -> str:
     return env.get(PREFIX + name, default)
 
@@ -76,6 +81,22 @@ class Settings:
     def is_mock_llm(self) -> bool:
         """True when the offline mock client should be used."""
         return self.llm_mode.strip().lower() in {"mock", "offline", "none", ""}
+
+    def assert_kimi_guard(self) -> None:
+        """Refuse to run live with a non-Kimi model id.
+
+        Kimi-only is a compliance requirement: any live model that does not
+        contain 'kimi' (case-insensitive) is rejected with a clear error.
+        Mock/offline modes are exempt so tests and offline demos stay green.
+        """
+        if self.is_mock_llm:
+            return
+        if not is_kimi_model(self.llm_model):
+            raise RuntimeError(
+                f"Refusing live run: model '{self.llm_model}' does not contain 'kimi' "
+                "(case-insensitive). Set REPCOACH_LLM_MODEL to a Kimi model "
+                "(e.g. 'moonshotai-kimi-k3.1-pro-trial'). Mock mode is exempt."
+            )
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":

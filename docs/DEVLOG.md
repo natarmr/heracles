@@ -582,3 +582,21 @@ TODO (Gate 6 video1): keep regression as 3 counted vs 4 labeled (last rep incomp
 **Tests 17 zero live API:** cover parse/cap/redaction, 429 with/without Retry-After, large Retry-After capped 5s, second failure no burst, timeout retry, malformed, empty, frame_loop still counts 2 reps, degraded HUD <5ms, no burst, backoff separate.
 
 **Verification.** .tools/python/python.exe -m pytest -q -> 97 passed (80+17). No secrets, never logged key, logs via redact. Live API zero in tests.
+
+---
+
+## 2026-11-22T22:40:00+05:30 — Compliance guard: Kimi-only live, empty-content, token budget (feat/m8)
+
+**Goal.** Product refuses live run with any non-Kimi model (case-insensitive), empty-content (reasoning consumed budget) is a logged failure, and cue calls use sensible max_tokens/reasoning defaults.
+
+**Guard.** `repcoach/config.py:is_kimi_model()` checks `"kimi" in model.lower()`; `Settings.assert_kimi_guard()` raises `RuntimeError("Refusing live run: model 'X' does not contain 'kimi'...")` for any live mode where model lacks kimi. `repcoach/llm.py:Create_client` and `LiveLLMClient.__init__` both call the guard — no code path can bypass it. Mock/offline modes are exempt so synthetic demos and tests stay green. Defaults: `Settings.llm_model="kimi-instruct"`, `.env.example` `moonshotai-kimi-k3.1-pro-trial` — both contain kimi. No product code path, default, or doc recommends `gpt-oss`/`qwen`; the only file that lists them is `scripts/diag_models.py`, which is explicitly header-marked "diagnosis only, never used by the product" and never imported by product code.
+
+**Empty-content.** Kimi/Cerebras reasoning models can spend tokens on internal thinking; with a small `max_tokens` the API returns `choices[].delta.content == None` and the cue is empty. Previously this was `empty_cue` only in `runtime.py`; now `logger.warning("empty_content: reasoning consumed token budget for rep X frame Y...")` is emitted as a clear log line and `error="empty_cue"` is retained for stable tests, with `CueResult.cancelled=False` but `complete=False` so the frame loop keeps counting reps and HUD shows degraded.
+
+**Token/reasoning defaults.** `repcoach/llm.py:CUE_MAX_TOKENS=256` (>=128) and `CUE_REASONING_EFFORT="low"` are passed to `chat.completions.create(..., max_tokens=256, extra_body={"reasoning_effort":"low"})` with `TypeError` fallback for older clients. Rationale (comment in code): reasoning must stay low and budget >=128 so a short ≤10-word cue survives after thinking tokens; otherwise the trial model returns empty content. Documented here and in `llm.py` header comment; `runtime.py` warning tells operator to increase max_tokens or lower effort if empty persists.
+
+**Diagnostics.** `scripts/diag_models.py` (new) is diagnosis only, never used by the product. It can list `models.list` and probe `gpt-oss-120b`/`qwen-3.8-27b`/`kimi` for latency/empty diagnostics, but product never imports it and never defaults to those IDs.
+
+**Tests.** `tests/test_kimi_guard.py` (new, 11 tests, mock only, no live API): `test_is_kimi_model_case_insensitive`, `test_settings_defaults_are_kimi`, `test_env_example_defaults_are_kimi`, `test_live_refuses_non_kimi_model` (gpt-oss, qwen via `assert_kimi_guard` and `create_client`), `test_mock_exempt_even_with_non_kimi_model`, `test_live_kimi_model_allowed`, `test_diag_models_header_marked_diagnosis_only`, `test_no_product_default_uses_gpt_oss_or_qwen`, `test_cue_max_tokens_and_reasoning_defaults` (>=128, low), `test_empty_content_is_failure_with_clear_log`. Existing `test_empty_cue_is_error` and `test_empty_stream_is_an_error_not_a_spoken_empty_cue` still pass (`error=="empty_cue"`). Full suite `.\\.tools\\python\\python.exe -m pytest -q` → 108 passed (97+11).
+
+**Secrets.** No `.env` values printed; `Settings.safe_dict()` hides key; `extract_429_details` redacts body snippet; logs contain only `model:mock` or redacted errors.

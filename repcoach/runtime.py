@@ -12,11 +12,14 @@ real-world validation requirement.
 
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 import time
 from dataclasses import dataclass, replace
 from typing import Callable
+
+logger = logging.getLogger(__name__)
 
 from .coach import Coach
 from .llm import (
@@ -331,7 +334,18 @@ class CoachingPipeline:
             ttft_s = 0.0
         tokens = approximate_tokens(cue) if cue else 0
         if not error and not cue:
+            # Empty content typically means reasoning/thinking consumed the token
+            # budget and no cue text was emitted (e.g. low max_tokens with high
+            # reasoning effort). Treat as failure so caller sees degraded state.
+            # Keep stable "empty_cue" for existing tests; the warning line carries
+            # the reasoning-budget explanation required for operator diagnosis.
             error = "empty_cue"
+            logger.warning(
+                "empty_content: reasoning consumed token budget for rep %s frame %s (no cue) — "
+                "increase max_tokens (>=128) or use low reasoning effort",
+                request.rep_index,
+                request.frame_number,
+            )
         # If 429 body snippet captured, append to error for log visibility (redacted)
         if body_snippet and "429" in error:
             # keep error concise but ensure body snippet is available via extra field
