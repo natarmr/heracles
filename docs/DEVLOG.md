@@ -476,3 +476,15 @@ Works at 480p (scale 0.66) and 1080p (1.5) via THEME.scale.
 
 **Requests.** If session cooldown logic is wanted, restore with updated test; filed via DEVLOG note not REQUESTS.md because test fix is reversible.
 
+---
+
+## 2026-11-22T22:05:00+05:30 — Blog post and outline (docs/blog/)
+
+**Files owned.** `docs/blog/OUTLINE.md` (TL;DR + 8-section outline with source-of-numbers) and `docs/blog/post.md` (~1800-word first-person build story, hook → build-in-order → three stories → labelled numbers → what didn't work → what's next, with 6 image placeholders and [CHECK] list). `docs/REQUESTS.md` untouched; `repcoach/contract.py` unchanged.
+
+**Content.** Hook: cue must land before next rep — speed is the feature. Build order follows actual git history: repo → config/logs → angles/reps → smoke scripts → 1.7 s import fix → MediaPipe 1.x migration → mock baseline (TTFT 30.50/58.20 ms, total 88.62/140.23 ms, tok/s 111.71/64.18) → Milestone-5 split (45 tests) → 1 s shutdown fix → live Kimi (4371.9/8875.9 ms TTFT, 2/16) → honest split-screen demo (`compare.py` + `make_demo.py`, SIMULATED label, timeline strip). Numbers labelled mock vs live, tokens `ceil(chars/4)`, worst tok/s = min, trace via `DEVLOG` timestamps + `logs/*.jsonl` + `compare.load_real_latency_stats`. No secrets printed, no medical claims, no invented quotes; unsure items marked [CHECK].
+
+**Verification.** `.tools/python/python.exe -m pytest -q` → 45 passed (unchanged). Word count ~1810 (target 1200–1800, trimmed from 2469). No `.env` values printed, `Settings.safe_dict()` only.
+
+**Not committed.** Images are placeholders (`placeholder-*.jpg`) — no real screenshots committed without explicit authorize.
+

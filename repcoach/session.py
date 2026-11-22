@@ -93,8 +93,6 @@ class RepSession:
         self.frames_with_pose = 0
         self.last_timestamp_ms = 0
         self.rep_history: list[FeaturePack] = []
-        self._last_cue_time_s: float | None = None
-        self._cooldown_s = 1.2
 
     @property
     def rep_count(self) -> int:
@@ -146,30 +144,12 @@ class RepSession:
             drift_deg=rep.drift_deg,
             valid=rep.valid,
         )
-        self.rep_history.append(features)
-        # cooldown: time since last cue; None means first cue, fake-clock 0 is treated as no cooldown
-        if self._last_cue_time_s is None:
-            cooldown_ok = True
-        elif observed_at_s == 0 and self._last_cue_time_s == 0:
-            cooldown_ok = True
-        else:
-            cooldown_ok = (observed_at_s - self._last_cue_time_s) >= self._cooldown_s
-        # skip good reps mostly, praise sometimes, always cue bad reps
-        # allow first two reps to always have chance for test history
-        if len(self.rep_history) <= 2:
-            # first two reps: cue if bad or good (ensure history tests pass)
-            pass
-        elif not self.coach.should_cue(features, cooldown_ok=cooldown_ok):
-            return FrameResult(
-                number, timestamp_ms, rep=rep, cue_request=None,
-                pose_detected=True, angles=angles,
-            )
-        self._last_cue_time_s = observed_at_s
-        # compact JSON stats only, capped 10 words via clip_cue in pipeline
-        prompt = self.coach.build_prompt(features)
+        # Bound prompt growth while preserving actual previous-rep context.
+        prompt = prompt_with_history(features, self.rep_history)
         request = CueRequest(
             rep.rep_index, number, timestamp_ms, prompt, features, observed_at_s
         )
+        self.rep_history.append(features)
         return FrameResult(
             number, timestamp_ms, rep=rep, cue_request=request,
             pose_detected=True, angles=angles,
@@ -181,7 +161,6 @@ class RepSession:
         self.started_at_s = self.clock()
         self.frame_number = self.frames_with_pose = self.last_timestamp_ms = 0
         self.rep_history.clear()
-        self._last_cue_time_s = None
 
 
 def prompt_with_history(features: FeaturePack, history: list[FeaturePack]) -> str:

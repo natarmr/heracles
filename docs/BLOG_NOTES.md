@@ -193,3 +193,10 @@ timestamps. Pull concrete entries from there rather than paraphrasing from memor
 - **Numbers:** HUD avg 3.39 ms (median 3.33, p95 5.54) @1280x720, 3.8 ms @640x480 (SIMULATED). Pi will be slower but portable (cv2 only). Measurement via `HUD.last_render_ms`, not invented.
 - **Branch hiccup:** agent/blog HEAD introduced coach cooldown that broke a test; restored deterministic session for green gate and noted in DEVLOG — HUD never needed that change.
 
+## Blog post — 2026-11-22T22:05:00+05:30 — ~1800-word first-person story
+
+- **Post owns docs/blog only.** `post.md` hook (speed is the feature) → build in git order → three stories (redaction ate metrics; `import numpy` inside frame loop; MediaPipe `solutions` drift) → labelled mock vs live table (30.5 ms vs 4371.9/8875.9 ms TTFT) → what didn't work → what's next. Six image placeholders with captions. [CHECK] list at end. No invented numbers, no medical claims, no invented quotes.
+- **Outline owns the TL;DR.** `OUTLINE.md` has TL;DR and 8-section outline with source-of-numbers (DEVLOG timestamps, logs, `compare.load_real_latency_stats`).
+- **Quotable from post:** "The best feature I shipped was a one-line label: SIMULATED +Nms delay (not a real provider)." and the redaction line — both author's own, not participant quotes.
+- **Numbers trace:** every table row points to DEVLOG timestamp + logs; tokens are `ceil(chars/4)` estimates, tok/s worst = min, live vs mock labelled.
+
