@@ -1,0 +1,20 @@
+{
+  "clip": "video1.mp4",
+  "exercise": "squat",
+  "source_note": "Third-party video, used for private tuning only. Not committed, not used in the demo or posts.",
+  "camera_view": null,
+  "expected_rep_count": 4,
+  "timestamp_resolution_s": 1.0,
+  "reps": [
+    { "index": 1, "start_s": 0,  "end_s": 6,  "bottom_s": null, "quality": "good", "faults": [], "notes": "" },
+    { "index": 2, "start_s": 7,  "end_s": 9,  "bottom_s": null, "quality": "good", "faults": [], "notes": "" },
+    { "index": 3, "start_s": 10, "end_s": 18, "bottom_s": null, "quality": "good", "faults": [],
+      "notes": "Video pauses by itself for a short while during this rep; position and length of the pause not recorded." },
+    { "index": 4, "start_s": 19, "end_s": 22, "bottom_s": null, "quality": "good", "faults": [], "notes": "" }
+  ],
+  "clip_notes": [
+    "All 4 reps labeled as good form by eye.",
+    "Rep durations are very uneven (6s, 2s, 8s, 3s), so tempo values from this clip aren't representative.",
+    "Times were read by hand to the nearest second."
+  ]
+}

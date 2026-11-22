@@ -1,22 +1,119 @@
-# RepCoach
+# RepCoach — the cue has to land before the next rep
 
-**Real-time workout form coach (hackathon scaffold).**
+**Real-time workout form coach.** Webcam → local MediaPipe pose → rep counting → per-rep features → a spoken cue of **10 words or fewer** from Kimi/Cerebras, ideally before your next rep starts. The HUD shows latency, TTFT and tokens/sec because speed *is* the feature.
 
-A webcam watches you exercise; MediaPipe estimates your pose locally; an angle
-state machine counts reps and derives per-rep features; a fast LLM returns a
-spoken coaching cue of **10 words or fewer**, ideally before your next rep.
-A live HUD shows the numbers that matter for a real-time system: **latency**,
-**time to first token (TTFT)**, and **tokens/sec**.
+> ![demo placeholder](site/demo.gif)  
+> *Add `site/demo.mp4` (or `site/demo.gif` for the README) — a real squat set with the HUD overlay. Autoplaying muted loop on the project page at `site/index.html`. No stock footage.*
 
-> Current status: **scaffold only**. Interfaces, stubs, tests and smoke scripts
-> exist. The full coaching loop (`main.py`) is intentionally not implemented yet.
-> See [PLAN.md](PLAN.md) for scope and milestones.
+**Status:** Milestones 0–5 complete — headless and windowed coaching loop runs on Windows/Python 3.12 with mock or live LLM. 45 tests pass. Site is at `site/index.html` (single file, no build). Control server and Pi port are next.
+
+**Links:** [Project page](site/index.html) · [Plan](PLAN.md) · [Devlog](docs/DEVLOG.md) · [Blog notes](docs/BLOG_NOTES.md) · [Milestone 5](docs/MILESTONE5.md) · [Handoff](docs/HANDOFF.md)
+
+---
 
 ## Why this exists
 
-The interesting constraint is the deadline, not the feature list. A cue that
-arrives after the next rep has started is useless. That turns TTFT from a metric
-into the product requirement, so the project measures it from day one.
+A late cue is a useless cue. A squat rep is ~2 seconds; if the coaching sentence arrives after you’ve started the next descent, you can’t use it. That turns **time to first token (TTFT)** from a metric into the product requirement. RepCoach measures it from day one and reports median *and* worst — the worst is the budget.
+
+## How it works
+
+```
+Capture (OpenCV / file / synthetic)
+  → PoseEstimator (MediaPipe Tasks · Null · Synthetic)
+    → angles + RepCounter (EMA, hysteresis, min-dwell)
+      → Coach (feature pack → prompt → 10-word guard)
+        → LLMClient (Mock / Live Cerebras streaming) ─┐
+          → Speaker (null / pyttsx3)  ◀────────────────┘  off-thread, single-slot, superseding
+  ──► Metrics (TTFT / tok/s / p95) + HUD + redacted JSONL (logs/*.jsonl)
+```
+
+Four **platform seams** — `capture`, `pose`, `speak`, `llm` — are narrow ABCs so the Windows-first build ports to a Pi 5 by swapping implementations, not rewriting the loop. Pose stays on the frame thread; LLM generation and speech run on two bounded daemon workers. One rep → at most one cue, one rep log, one terminal LLM record. See [PLAN.md](PLAN.md) for the full diagram and interface table.
+
+## Quick start
+
+### Windows / PowerShell (primary)
+
+`py` launcher — this box has no `python` on `PATH`. The venv already has all deps; or use the repo-local fallback at `.\.tools\python\python.exe` (embedded 3.12.10, see [AGENTS.md](AGENTS.md)).
+
+```powershell
+cd D:\Code\workoutgrader
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1          # may need: Set-ExecutionPolicy -Scope Process Bypass
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pip install -e .
+Copy-Item .env.example .env            # then edit .env; never commit it
+```
+
+MediaPipe 1.x needs a local model bundle (MediaPipe 0.10.x does not — the code detects the API at runtime):
+
+```powershell
+New-Item -ItemType Directory -Force -Path models | Out-Null
+Invoke-WebRequest -Uri "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task" -OutFile models\pose_landmarker_lite.task
+# then set REPCOACH_POSE_MODEL_PATH=models\pose_landmarker_lite.task in .env
+```
+
+`models/` is gitignored.
+
+Mock headless gate (no key, no camera — this is the CI gate):
+
+```powershell
+python scripts/smoke_session.py --synthetic --frames 30 --headless
+# → PASS: status=ok reps=1 llm_calls=1
+
+python scripts/summarize_logs.py       # readable summary of logs/*.jsonl
+python main.py --source clip.mp4 --frames 300 --display   # windowed on a clip
+```
+
+### Raspberry Pi 5 / Linux
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt && pip install -e .
+cp .env.example .env   # set REPCOACH_LLM_MODE, REPCOACH_POSE_MODEL_PATH, etc.
+
+python scripts/smoke_session.py --synthetic --frames 30 --headless
+python main.py --display   # live camera when hardware is present
+```
+
+`--synthetic` + `--headless` keeps the same seams and the same tests on both platforms.
+
+## Configuration
+
+Everything comes from environment variables via `.env` (`repcoach.config`). Never commit `.env`; `Settings.safe_dict()` is the only printable config and it omits the key. Secrets are redacted before any log write.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `REPCOACH_LLM_MODE` | `mock` | `mock` (offline, no key) or `live` |
+| `REPCOACH_LLM_BASE_URL` | `https://api.cerebras.ai/v1` | OpenAI-compatible endpoint |
+| `REPCOACH_LLM_MODEL` | `moonshotai-kimi-k3.1-pro-trial` | model id (verified 2026-11-22 via `GET /v1/models`) |
+| `REPCOACH_LLM_API_KEY` | empty | API key — **`.env` only, never logged** |
+| `REPCOACH_LLM_TIMEOUT_S` | `5.0` | per-request timeout |
+| `REPCOACH_MAX_CUE_WORDS` | `10` | hard word cap on the cue |
+| `REPCOACH_CAMERA_INDEX` | `0` | webcam index |
+| `REPCOACH_SOURCE` | empty | video file path; overrides camera (same as `--source`) |
+| `REPCOACH_SPEAKER` | `null` | `null` or `pyttsx3` |
+| `REPCOACH_LOG_DIR` | `logs` | JSONL output directory |
+| `REPCOACH_POSE_MODEL_PATH` | empty | path to `pose_landmarker_lite.task` (required for MediaPipe 1.x) |
+
+## Latency — honest numbers
+
+From `site/data/latency.json` (the project page renders this JSON live; “pending” if absent). Token counts are `ceil(chars/4)` estimates.
+
+| Path | What was measured | Result |
+|---|---|---|
+| **Mock LLM** (2026-11-21, n=10, offline) | TTFT / total / tok/s | median **30.5 ms / 88.6 ms / 111.7 tok/s**, worst **58.2 ms / 140.2 ms / 64.2 tok/s** |
+| **Live Kimi via Cerebras** (2026-11-22, `moonshotai-kimi-k3.1-pro-trial`, 16 attempts) | TTFT / total / tok/s | **2 successes:** TTFT 4.37 s & 8.88 s, total 4.37 s & 8.88 s, 2.7 & 1.0 tok/s · **14 failures** (13× 429, 1× timeout) — not demo-ready |
+
+The full provenance (dates, machines, failure counts) is in `site/data/latency.json` and `docs/DEVLOG.md`. Do not present mock numbers as live performance.
+
+Open the page locally: `site/index.html` (double-click or `python -m http.server` in `site/`). The latency section fetches `site/data/latency.json` and shows “pending” until the file exists.
+
+## Project page
+
+`site/index.html` — single static file, no build step, self-contained. One typeface pair (Inter + JetBrains Mono), generous spacing, one accent, no stock imagery, responsive, accessible contrast, light/dark via `prefers-color-scheme` + toggle.
+
+Sections: hero with tagline + autoplaying muted looped demo (placeholder until `site/demo.mp4` exists) · why speed matters (three lines) · architecture diagram (inline SVG, no image asset) · latency (from `site/data/latency.json`) · how-to-run · links. Scores on basic accessibility checks (skip link, focus states, color contrast, semantic headings, video fallback).
 
 ## Layout
 
@@ -25,83 +122,37 @@ repcoach/
   config.py     # typed settings from env / .env (secrets never logged)
   capture.py    # Capture interface: webcam or video file (platform seam)
   pose.py       # PoseEstimator interface: MediaPipe (platform seam)
-  angles.py     # joint-angle math from landmarks           [implemented]
-  reps.py       # smoothed angle state machine, hysteresis   [implemented]
-  coach.py      # feature pack -> cue request, word guard
-  llm.py        # LLMClient interface: streaming or mock     (platform seam)
-  speak.py      # Speaker interface: pyttsx3 or null         (platform seam)
+  angles.py     # joint-angle math from landmarks
+  reps.py       # smoothed angle state machine, hysteresis
+  coach.py      # feature pack → cue request, word guard (≤10)
+  llm.py        # LLMClient interface: streaming or mock (platform seam)
+  speak.py      # Speaker interface: pyttsx3 or null (platform seam)
+  session.py    # RepSession — synchronous, deterministic per-frame state machine
+  runtime.py    # CoachingPipeline — two single-slot daemon workers, supersession
+  runner.py     # SessionRunner — frame loop, lifecycle, HUD, logging
   ui.py         # HUD rendering of latency / TTFT / tok/s
-  server.py     # FastAPI start/stop/status/summary (later)
-  metrics.py    # timing stats + redacted JSONL session logs [implemented]
-main.py         # orchestration loop (stub — do not use yet)
+  server.py     # FastAPI control server (localhost 127.0.0.1, token REPCOACH_SERVER_TOKEN, single session)
+  metrics.py    # timing stats + redacted JSONL session logs
+main.py         # orchestration loop (headless by default; --display for window)
+site/
+  index.html    # project page (self-contained, no build)
+  data/latency.json  # real measured numbers; page shows "pending" if absent
+  demo.mp4      # add your squat clip here — autoplay muted loop in hero
 scripts/
   smoke_camera.py       # verify frames arrive; report FPS
   smoke_pose.py         # verify MediaPipe landmarks / FPS
   smoke_llm_latency.py  # ~10 streams; TTFT / total / tok/s, median + worst
   smoke_tts.py          # verify speaker impls without blocking
+  smoke_session.py      # milestone-5 hard gate: synthetic headless E2E
   summarize_logs.py     # turn logs/*.jsonl into a readable summary
-tests/          # synthetic angle + rep state machine tests
+tests/          # 45 tests: angles · metrics · reps · runtime · session · CLI
 docs/
   DEVLOG.md     # timestamped build story (decisions, problems, fixes, numbers)
   BLOG_NOTES.md # numbers, quotes, clips, draft outline
+  MILESTONE5.md # milestone-5 execution contract
+  HANDOFF.md    # verified repo state for a fresh agent
 PLAN.md         # must/should/could, architecture, milestones, risks, assumptions
 ```
-
-The four **platform seams** — `capture`, `pose`, `speak`, `llm` — are small
-interfaces so the Windows-first build can be ported to a Raspberry Pi 5 by
-swapping implementations, not rewriting the loop.
-
-## Setup (Windows / PowerShell)
-
-Python 3.12 via the `py` launcher (this machine has no `python` on `PATH`):
-
-```powershell
-cd D:\Code\workoutgrader
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-python -m pip install -e .
-Copy-Item .env.example .env   # then edit .env; never commit it
-```
-
-MediaPipe 1.x (what `pip` currently resolves) needs a local model bundle for the
-pose smoke test. Download it once and point `.env` at it:
-
-```powershell
-New-Item -ItemType Directory -Force -Path models | Out-Null
-Invoke-WebRequest -Uri "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task" -OutFile models\pose_landmarker_lite.task
-# then set REPCOACH_POSE_MODEL_PATH=models\pose_landmarker_lite.task in .env
-```
-
-`models/` is gitignored. MediaPipe 0.10.x works without this step: the code
-detects the installed API at runtime.
-
-If PowerShell blocks the activation script for the first time:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-```
-
-On Linux / Raspberry Pi (later): `python3 -m venv .venv && source .venv/bin/activate`.
-
-## Configuration
-
-Everything comes from environment variables, loaded from `.env` by
-`repcoach.config`. Nothing secret is ever printed or written to logs.
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `REPCOACH_LLM_MODE` | `mock` | `mock` (offline, no key) or `live` |
-| `REPCOACH_LLM_BASE_URL` | `https://api.cerebras.ai/v1` | OpenAI-compatible endpoint |
-| `REPCOACH_LLM_MODEL` | `kimi-instruct` | model id |
-| `REPCOACH_LLM_API_KEY` | empty | API key — **`.env` only** |
-| `REPCOACH_LLM_TIMEOUT_S` | `5.0` | per-request timeout |
-| `REPCOACH_MAX_CUE_WORDS` | `10` | hard word cap on the cue |
-| `REPCOACH_CAMERA_INDEX` | `0` | webcam index |
-| `REPCOACH_SOURCE` | empty | video file path; overrides camera |
-| `REPCOACH_SPEAKER` | `null` | `null` or `pyttsx3` |
-| `REPCOACH_LOG_DIR` | `logs` | JSONL output directory |
 
 ## Running the smoke tests
 
@@ -115,38 +166,54 @@ python scripts/smoke_pose.py --synthetic --frames 5  # no person / no camera nee
 python scripts/smoke_llm_latency.py             # mock mode, ~10 streams, median + worst
 python scripts/smoke_llm_latency.py --n 20      # more samples
 python scripts/smoke_tts.py                     # exercises null + pyttsx3 speakers
+python scripts/smoke_session.py --synthetic --frames 30 --headless  # hard gate
 python scripts/summarize_logs.py                # summarize most recent logs/*.jsonl
 ```
 
-`smoke_llm_latency.py` works offline in `mock` mode; set `REPCOACH_LLM_MODE=live`
-and a key in `.env` to measure the real endpoint. It prints **TTFT, total time
-and approximate tokens/sec** for every run plus median and worst.
+`smoke_llm_latency.py` works offline in `mock` mode; set `REPCOACH_LLM_MODE=live` and a key in `.env` to measure the real endpoint. It prints TTFT, total time and approximate tokens/sec for every run plus median and worst. With `--pause` it spaces calls to be polite to rate limits.
 
-`REPCOACH_SPEAKER=null` is recommended while measuring latency so audio doesn't
-pollute the numbers.
+`REPCOACH_SPEAKER=null` is recommended while measuring latency so audio doesn’t pollute the numbers.
+
+## OpenClaw control (chat)
+
+`openclaw/skills/repcoach/SKILL.md` (sanitized repo copy, source of truth installed at `~/.openclaw/plugin-skills/repcoach/SKILL.md`) maps natural phrases to the localhost server via `system.run` curl:
+
+- “start a squat set, strict form” → `POST http://127.0.0.1:8000/start {"exercise":"squat","strictness":"strict","source":"mock"}`
+- “go easy on me” → `POST /start {"strictness":"easy"}`
+- “stop” → `POST /stop`
+- “how did that go?” → `GET /summary` (recap with `MOCK` label)
+
+Auth: set `REPCOACH_SERVER_TOKEN` in your shell before the demo (e.g. PowerShell `$env:REPCOACH_SERVER_TOKEN="…"` or `export REPCOACH_SERVER_TOKEN=…`), never write the value into `SKILL.md` or the repo. Server binds `127.0.0.1` only; see `docs/OPENCLAW_INTEGRATION.md` for the Gate 7 transcript and `openclaw/skills/repcoach/SKILL.md` for the skill.
 
 ## Tests
 
 ```powershell
 python -m pytest -q
+# 79 passed (9 angles + 5 metrics + 9 reps + 9 runtime + 7 session + 6 CLI + 3 server + 3 video1)
 ```
 
-Tests cover knee-angle math and the rep state machine using synthetic angle
-sequences (full squat, partial rep, noisy/hysteresis case) — no camera needed.
+Pytest is the only verification (no CI/lint/typecheck/lockfile). `pyproject.toml` sets `addopts = -q`.
 
 ## Logging
 
 At runtime the app appends JSONL to `logs/`:
 
 - one line per rep: `session_id`, `rep_index`, angles, depth, tempo, drift
-- one line per LLM call: `session_id`, `rep_index`, prompt size, TTFT, total
-  latency, tok/s, cue text
+- one line per LLM call: `session_id`, `rep_index`, prompt size, TTFT, total latency, tok/s, cue text, error
 
-A redaction pass removes keys and value patterns that look like secrets before
-anything is written. `scripts/summarize_logs.py` reads those files back.
+A redaction pass removes keys and value patterns that look like secrets before anything is written. `scripts/summarize_logs.py` reads those files back. Never log raw env.
+
+## Honest limitations
+
+- **Form coach, not medical advice.** RepCoach counts reps and nudges form; it does not diagnose, treat, or prevent injury. See a qualified professional for pain or medical concerns.
+- **Live LLM latency is not demo-ready.** The real Kimi endpoint measured 4–9 s TTFT with heavy rate limiting on the trial model. Mock is the honest demo path until prompt/model work improves. Numbers are in `site/data/latency.json` — not hidden.
+- **Real-person accuracy is still open.** Counting is exercised on synthetic angles; real clip accuracy, webcam robustness and audible TTS need a person in frame and ears in the room.
+- **One exercise.** Squats only for now; the rep definition is pluggable but other exercises are stretch.
+
+## Credits
+
+MediaPipe (Google) for local pose · Cerebras + Moonshot Kimi for the LLM · pyttsx3 for speech · OpenCV for capture. Built for a 24-hour hackathon; Windows/Python 3.12 first, Pi 5 next. No training or fine-tuning — just wiring fast infrastructure around a latency budget.
 
 ## Architecture notes
 
-See the text diagram and interface table in [PLAN.md](PLAN.md). The development
-story — including decisions, dead ends and measured numbers — is in
-[docs/DEVLOG.md](docs/DEVLOG.md).
+See the text diagram and interface table in [PLAN.md](PLAN.md). The development story — including decisions, dead ends and measured numbers — is in [docs/DEVLOG.md](docs/DEVLOG.md).

@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+<title id="title">RepCoach Architecture — capture → pose → reps → coach → LLM → speaker</title>
+<desc id="desc">Data flow per frame: Capture reads a frame, Pose estimates landmarks, angles compute joints, RepCounter emits rep events, Coach builds a prompt, LLM streams a cue, Speaker says it. Metrics and HUD observe. Single palette from PALETTE.md.</desc>
+<style>
+  .bg { fill: #0F172A; }
+  .card { fill: #1E293B; stroke: #334155; stroke-width: 1.2; }
+  .card-hl-green { stroke: #22C55E; }
+  .card-hl-sky { stroke: #38BDF8; }
+  .card-hl-violet { stroke: #A78BFA; }
+  .card-hl-amber { stroke: #F59E0B; }
+  .card-hl-cyan { stroke: #22D3EE; }
+  .label { font-family: 'Inter','Segoe UI','Helvetica Neue',Arial,sans-serif; font-weight: 600; }
+  .mono { font-family: 'JetBrains Mono','Cascadia Code',Consolas,monospace; }
+  .arrow { stroke: #475569; stroke-width: 1.6; fill: none; marker-end: url(#ah); }
+  .arrow-green { stroke: #22C55E; }
+  .arrow-sky { stroke: #38BDF8; }
+  .arrow-violet { stroke: #A78BFA; }
+</style>
+<defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#94A3B8"/>
+  </marker>
+  <marker id="ah-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#22C55E"/>
+  </marker>
+  <marker id="ah-sky" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#38BDF8"/>
+  </marker>
+  <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#0F172A"/>
+    <stop offset="100%" stop-color="#162032"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="88%" cy="85%" r="40%">
+    <stop offset="0%" stop-color="#22C55E" stop-opacity="0.10"/>
+    <stop offset="100%" stop-color="#22C55E" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+<rect width="1200" height="720" rx="16" fill="url(#bgGrad)"/>
+<rect width="1200" height="720" rx="16" fill="url(#glow)"/>
+
+<!-- Header -->
+<text x="36" y="46" class="label" font-size="16" fill="#F1F5F9" letter-spacing="0.08em">REPCOACH</text>
+<text x="36" y="66" class="label" font-size="11" fill="#94A3B8" letter-spacing="0.10em">REAL-TIME WORKOUT FORM COACH — ARCHITECTURE</text>
+<text x="1164" y="52" text-anchor="end" class="mono" font-size="10" fill="#64748B">capture → pose → reps → coach → LLM → speaker</text>
+
+<!-- main.py -->
+<g>
+  <rect x="360" y="86" width="480" height="64" rx="12" class="card" stroke="#F1F5F9" stroke-opacity="0.9"/>
+  <rect x="360" y="86" width="480" height="4" rx="2" fill="#F1F5F9"/>
+  <text x="600" y="110" text-anchor="middle" class="label" font-size="13" fill="#F1F5F9">main.py + runner.py + runtime.py</text>
+  <text x="600" y="130" text-anchor="middle" class="label" font-size="10" fill="#94A3B8">orchestration loop — frame intake, workers, HUD, logging, shutdown</text>
+</g>
+
+<!-- Vertical stems from main -->
+<line x1="420" y1="150" x2="420" y2="190" class="arrow"/>
+<line x1="600" y1="150" x2="600" y2="190" class="arrow"/>
+<line x1="780" y1="150" x2="780" y2="190" class="arrow"/>
+<line x1="920" y1="150" x2="920" y2="190" class="arrow" style="stroke-dasharray:5 5"/>
+
+<!-- Row: capture | pose | reps | coach -->
+<!-- CAPTURE -->
+<g>
+  <rect x="28" y="192" width="205" height="92" rx="12" class="card card-hl-cyan"/>
+  <rect x="28" y="192" width="205" height="4" rx="2" fill="#22D3EE"/>
+  <text x="130" y="216" text-anchor="middle" class="label" font-size="12" fill="#F1F5F9">capture.Capture</text>
+  <text x="130" y="233" text-anchor="middle" class="label" font-size="9.5" fill="#94A3B8">OpenCV / file / Synthetic</text>
+  <text x="130" y="250" text-anchor="middle" class="mono" font-size="9" fill="#22D3EE">frame: BGR 640×480</text>
+  <rect x="46" y="258" width="170" height="16" rx="8" fill="#0F172A" stroke="#334155"/>
+  <text x="131" y="269.5" text-anchor="middle" class="mono" font-size="7.5" fill="#94A3B8">platform seam — ABC</text>
+</g>
+<!-- POSE -->
+<g>
+  <rect x="252" y="192" width="205" height="92" rx="12" class="card card-hl-violet"/>
+  <rect x="252" y="192" width="205" height="4" rx="2" fill="#A78BFA"/>
+  <text x="354.5" y="216" text-anchor="middle" class="label" font-size="12" fill="#F1F5F9">pose.PoseEstimator</text>
+  <text x="354.5" y="233" text-anchor="middle" class="label" font-size="9.5" fill="#94A3B8">MediaPipe Tasks / Synthetic</text>
+  <text x="354.5" y="250" text-anchor="middle" class="mono" font-size="9" fill="#A78BFA">33 landmarks + visibility</text>
+  <rect x="270" y="258" width="170" height="16" rx="8" fill="#0F172A" stroke="#334155"/>
+  <text x="355" y="269.5" text-anchor="middle" class="mono" font-size="7.5" fill="#94A3B8">MODEL: pose_landmarker_lite.task</text>
+</g>
+<!-- REPS -->
+<g>
+  <rect x="478" y="192" width="205" height="92" rx="12" class="card card-hl-green"/>
+  <rect x="478" y="192" width="205" height="4" rx="2" fill="#22C55E"/>
+  <text x="580.5" y="216" text-anchor="middle" class="label" font-size="12" fill="#F1F5F9">reps.RepCounter</text>
+  <text x="580.5" y="233" text-anchor="middle" class="label" font-size="9.5" fill="#94A3B8">angles + hysteresis + dwell</text>
+  <text x="580.5" y="250" text-anchor="middle" class="mono" font-size="9" fill="#22C55E">knee 125° ↓ 160° ↑ · drift</text>
+  <rect x="496" y="258" width="170" height="16" rx="8" fill="#22C55E" fill-opacity="0.12" stroke="#22C55E" stroke-opacity="0.35"/>
+  <text x="581" y="269.5" text-anchor="middle" class="mono" font-size="7.5" fill="#22C55E">one cue request per rep — max</text>
+</g>
+<!-- COACH -->
+<g>
+  <rect x="702" y="192" width="205" height="92" rx="12" class="card" stroke="#F59E0B"/>
+  <rect x="702" y="192" width="205" height="4" rx="2" fill="#F59E0B"/>
+  <text x="804.5" y="216" text-anchor="middle" class="label" font-size="12" fill="#F1F5F9">coach.Coach</text>
+  <text x="804.5" y="233" text-anchor="middle" class="label" font-size="9.5" fill="#94A3B8">FeaturePack → compact JSON</text>
+  <text x="804.5" y="250" text-anchor="middle" class="mono" font-size="9" fill="#F59E0B">clip to ≤ 10 words — hard guard</text>
+  <rect x="720" y="258" width="170" height="16" rx="8" fill="#F59E0B" fill-opacity="0.10" stroke="#F59E0B" stroke-opacity="0.30"/>
+  <text x="805" y="269.5" text-anchor="middle" class="mono" font-size="7.5" fill="#F59E0B">bounded history · JSON prompt</text>
+</g>
+
+<!-- Horizontal pipeline arrows -->
+<line x1="233" y1="236" x2="252" y2="236" class="arrow"/>
+<line x1="457" y1="236" x2="478" y2="236" class="arrow arrow-green" marker-end="url(#ah-green)"/>
+<line x1="683" y1="236" x2="702" y2="236" class="arrow"/>
+
+<!-- angles.py under pose -->
+<g>
+  <rect x="282" y="298" width="146" height="38" rx="8" fill="#1E293B" stroke="#A78BFA" stroke-opacity="0.45" stroke-dasharray="5 4"/>
+  <text x="355" y="314" text-anchor="middle" class="label" font-size="9" fill="#A78BFA">angles.py</text>
+  <text x="355" y="327" text-anchor="middle" class="mono" font-size="8" fill="#94A3B8">hip-knee-ankle · EMA + median</text>
+</g>
+<line x1="355" y1="284" x2="355" y2="298" class="arrow" style="stroke-dasharray:4 4; opacity:0.7"/>
+<!-- cue path coach -> LLM -> speaker -->
+<g>
+  <rect x="702" y="314" width="205" height="82" rx="12" class="card card-hl-sky"/>
+  <rect x="702" y="314" width="205" height="4" rx="2" fill="#38BDF8"/>
+  <text x="804.5" y="337" text-anchor="middle" class="label" font-size="12" fill="#F1F5F9">llm.LLMClient</text>
+  <text x="804.5" y="354" text-anchor="middle" class="label" font-size="9.5" fill="#94A3B8">Mock · Live (Cerebras / Kimi)</text>
+  <text x="804.5" y="370" text-anchor="middle" class="mono" font-size="8.5" fill="#38BDF8">stream: TTFT / tok/s / total</text>
+  <rect x="718" y="376" width="174" height="14" rx="7" fill="#0F172A" stroke="#334155"/>
+  <text x="805" y="386" text-anchor="middle" class="mono" font-size="7" fill="#94A3B8">single-slot worker · supersede</text>
+</g>
+<g>
+  <rect x="702" y="414" width="205" height="82" rx="12" class="card"/>
+  <rect x="702" y="414" width="205" height="4" rx="2" fill="#F1F5F9"/>
+  <text x="804.5" y="437" text-anchor="middle" class="label" font-size="12" fill="#F1F5F9">speak.Speaker</text>
+  <text x="804.5" y="454" text-anchor="middle" class="label" font-size="9.5" fill="#94A3B8">pyttsx3 (SAPI) / Null</text>
+  <text x="804.5" y="470" text-anchor="middle" class="mono" font-size="8.5" fill="#94A3B8">async worker · stale-drop</text>
+  <rect x="718" y="476" width="174" height="14" rx="7" fill="#0F172A" stroke="#334155"/>
+  <text x="805" y="486" text-anchor="middle" class="mono" font-size="7" fill="#94A3B8">CueResult · queue→TTFT→speak</text>
+</g>
+<line x1="804.5" y1="284" x2="804.5" y2="314" class="arrow arrow-sky" marker-end="url(#ah-sky)"/>
+<line x1="804.5" y1="396" x2="804.5" y2="414" class="arrow"/>
+
+<!-- Right side annotation: session + runtime -->
+<g>
+  <rect x="938" y="192" width="234" height="106" rx="12" fill="#1E293B" stroke="#334155" stroke-dasharray="6 4"/>
+  <text x="1055" y="214" text-anchor="middle" class="label" font-size="10" fill="#94A3B8" letter-spacing="0.06em">RUNTIME / SESSION</text>
+  <text x="1055" y="232" text-anchor="middle" class="label" font-size="10" fill="#F1F5F9">session.RepSession</text>
+  <text x="1055" y="246" text-anchor="middle" class="mono" font-size="8" fill="#94A3B8">sync · deterministic · testable</text>
+  <text x="1055" y="262" text-anchor="middle" class="label" font-size="10" fill="#F1F5F9">runtime.CoachingPipeline</text>
+  <text x="1055" y="276" text-anchor="middle" class="mono" font-size="8" fill="#94A3B8">2 bounded daemon workers</text>
+  <text x="1055" y="290" text-anchor="middle" class="mono" font-size="7" fill="#64748B">frame loop never blocks on LLM/TTS</text>
+</g>
+
+<!-- Bottom row: config / metrics / ui / server -->
+<g>
+  <rect x="28" y="545" width="260" height="88" rx="12" class="card"/>
+  <rect x="28" y="545" width="260" height="4" rx="2" fill="#64748B"/>
+  <text x="158" y="567" text-anchor="middle" class="label" font-size="11" fill="#F1F5F9">config.Settings</text>
+  <text x="158" y="583" text-anchor="middle" class="mono" font-size="8" fill="#94A3B8">REPCOACH_* env → typed frozen dataclass</text>
+  <text x="158" y="598" text-anchor="middle" class="mono" font-size="8" fill="#94A3B8">safe_dict() — key never printed</text>
+  <text x="158" y="620" text-anchor="middle" class="mono" font-size="7" fill="#64748B">.env gitignored · Settings.safe_dict()</text>
+</g>
+<g>
+  <rect x="310" y="545" width="300" height="88" rx="12" class="card"/>
+  <rect x="310" y="545" width="300" height="4" rx="2" fill="#F59E0B"/>
+  <text x="460" y="567" text-anchor="middle" class="label" font-size="11" fill="#F1F5F9">metrics.SessionLogger</text>
+  <text x="460" y="583" text-anchor="middle" class="mono" font-size="8" fill="#94A3B8">TTFT / p95 / tok/s · JSONL redacted</text>
+  <text x="460" y="598" text-anchor="middle" class="mono" font-size="8" fill="#F59E0B">rep line + LLM line per rep + lifecycle</text>
+  <rect x="330" y="606" width="260" height="18" rx="9" fill="#0F172A" stroke="#F59E0B" stroke-opacity="0.35"/>
+  <text x="460" y="618" text-anchor="middle" class="mono" font-size="7.5" fill="#F59E0B">logs/*.jsonl — summarize_logs.py</text>
+</g>
+<g>
+  <rect x="632" y="545" width="260" height="88" rx="12" class="card"/>
+  <rect x="632" y="545" width="260" height="4" rx="2" fill="#22C55E"/>
+  <text x="762" y="567" text-anchor="middle" class="label" font-size="11" fill="#F1F5F9">ui.HUD</text>
+  <text x="762" y="583" text-anchor="middle" class="mono" font-size="8" fill="#94A3B8">REPS · TTFT · LAT · TOK/S · FPS · cue</text>
+  <text x="762" y="598" text-anchor="middle" class="mono" font-size="8" fill="#22C55E">cv2 overlay — lazy import, headless-safe</text>
+  <text x="762" y="620" text-anchor="middle" class="mono" font-size="7" fill="#64748B">10-word cue clipped client-side</text>
+</g>
+<g>
+  <rect x="914" y="545" width="258" height="88" rx="12" class="card" stroke="#334155" stroke-dasharray="6 4"/>
+  <rect x="914" y="545" width="258" height="4" rx="2" fill="#64748B" opacity="0.9"/>
+  <text x="1043" y="567" text-anchor="middle" class="label" font-size="11" fill="#94A3B8">server.py — FastAPI (stub)</text>
+  <text x="1043" y="583" text-anchor="middle" class="mono" font-size="8" fill="#64748B">/start /stop /status /summary</text>
+  <text x="1043" y="598" text-anchor="middle" class="mono" font-size="8" fill="#64748B">Milestone 6 — NOT started</text>
+  <rect x="952" y="610" width="182" height="14" rx="7" fill="#0F172A" stroke="#334155"/>
+  <text x="1043" y="619.5" text-anchor="middle" class="mono" font-size="6.5" fill="#64748B">do not implement until go-ahead</text>
+</g>
+
+<!-- Connections to bottom -->
+<line x1="130" y1="284" x2="130" y2="498" class="arrow" style="stroke-dasharray:5 4; opacity:0.45"/>
+<line x1="130" y1="498" x2="130" y2="545" class="arrow" style="stroke-dasharray:5 4; opacity:0.45"/>
+<text x="138" y="420" class="mono" font-size="7" fill="#64748B">config</text>
+<line x1="580" y1="284" x2="460" y2="498" class="arrow" style="stroke-dasharray:5 4; opacity:0.45"/>
+<line x1="460" y1="498" x2="460" y2="545" class="arrow" style="stroke-dasharray:5 4; opacity:0.45"/>
+<text x="500" y="410" class="mono" font-size="7" fill="#22C55E">rep + LLM line</text>
+<line x1="605" y1="284" x2="762" y2="498" class="arrow" style="stroke-dasharray:5 4; opacity:0.45"/>
+<line x1="762" y1="498" x2="762" y2="545" class="arrow" style="stroke-dasharray:5 4; opacity:0.45"/>
+<text x="690" y="530" class="mono" font-size="7" fill="#22C55E">render each frame</text>
+
+<!-- Footnote -->
+<text x="36" y="678" class="mono" font-size="8" fill="#64748B">Data flow per frame: Capture.read() → PoseEstimator.estimate() → angles.compute() → RepCounter.update() → [on rep] Coach.build_prompt() → LLMClient.stream() → Speaker.say() → Metrics.record() · HUD.render()</text>
+<text x="36" y="696" class="mono" font-size="7" fill="#475569">Four platform seams isolate Pi port (capture/pose/speak/llm). No secrets ever enter logs — redaction before write. Placeholders: none — architecture is verified.</text>
+<text x="1164" y="696" text-anchor="end" class="mono" font-size="7" fill="#475569">RepCoach 0.0.1 · 2026-11-22 · AGENTS.md / PLAN.md</text>
+</svg>

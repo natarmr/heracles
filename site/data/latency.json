@@ -1,0 +1,55 @@
+{
+  "generated_at": "2026-11-22T15:57:00+05:30",
+  "source": "logs/*.jsonl — smoke_llm_latency.py + smoke_session.py",
+  "notes": "Token counts are ceil(chars/4) estimates, not tokenizer output. For tok/s, worst = min (lowest rate).",
+  "mock": {
+    "label": "Mock LLM (offline, no network)",
+    "n": 10,
+    "date": "2026-11-21T21:02:00Z",
+    "machine": "Windows / Python 3.12 / local",
+    "model": "mock",
+    "ttft_ms": { "median": 30.5, "worst": 58.2, "p95": 53.66 },
+    "total_ms": { "median": 88.62, "worst": 140.23, "p95": 138.38 },
+    "toks_per_sec": { "median": 111.71, "worst": 64.18, "p95": 119.91 },
+    "tokens_per_cue": { "min": 9, "max": 11 },
+    "status": "measured"
+  },
+  "live": {
+    "label": "Live Kimi via Cerebras",
+    "model": "moonshotai-kimi-k3.1-pro-trial",
+    "endpoint": "https://api.cerebras.ai/v1",
+    "date": "2026-11-22T15:57:00+05:30",
+    "machine": "Windows / Python 3.12 / streaming",
+    "timeout_s": 5.0,
+    "n_attempts": 16,
+    "n_success": 2,
+    "n_failure": 14,
+    "failure_breakdown": { "429 RateLimitError": 13, "APITimeoutError": 1 },
+    "successes": [
+      { "ttft_ms": 4371.88, "total_ms": 4374.72, "tokens": 12, "toks_per_sec": 2.74 },
+      { "ttft_ms": 8875.94, "total_ms": 8884.46, "tokens": 9, "toks_per_sec": 1.01 }
+    ],
+    "status": "measured — not demo-ready (TTFT 30-60x mock; heavy rate limiting)"
+  },
+  "pose": {
+    "label": "MediaPipe Pose (Tasks API)",
+    "model": "pose_landmarker_lite.task",
+    "version": "mediapipe 1.2.3",
+    "date": "2026-11-21T21:06:00Z",
+    "conditions": "5 synthetic 640x480 frames, CPU, no person in frame",
+    "fps": 30.8,
+    "mean_ms_per_frame": 32.42,
+    "detections": 0,
+    "status": "measured — synthetic only, not real-person rate"
+  },
+  "camera": {
+    "label": "Camera capture",
+    "date": "2026-11-21T21:08:00Z",
+    "conditions": "camera 0, 640x480, nominal 30 FPS, 10 frames",
+    "median_fps": 31.7,
+    "mean_ms_per_frame": 67.04,
+    "worst_ms_per_frame": 426.5,
+    "note": "worst frame is warm-up",
+    "status": "measured"
+  }
+}

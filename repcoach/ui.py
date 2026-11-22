@@ -1,55 +1,630 @@
-"""Heads-up display: draw the three numbers the project lives by.
+"""RepCoach HUD — demo-ready overlay.
 
-Rendered values: end-to-end latency, time to first token, tokens/sec, plus rep
-count and the latest cue. OpenCV is imported lazily so headless tests still work.
+Consumes HudState (contract.py) when available and falls back to the
+legacy runner.call signature. All sizes scale from window height.
+Theme is single-sourced in ui_theme.py.
 
-TODO(impl): add a tempo sparkline and a color threshold when TTFT exceeds the
-spoken-cue budget.
+Performance budget: <5 ms per frame on top of pipeline.
 """
 
 from __future__ import annotations
 
-from typing import Any
+import math
+import time
+from collections import deque
+from typing import Any, Deque, List, Optional
+
+from .ui_theme import THEME
+
+# MediaPipe 33-point skeleton topology (subset for workout clarity)
+POSE_CONNECTIONS: list[tuple[int, int]] = [
+    (11, 12),  # shoulders
+    (11, 13), (13, 15),  # left arm
+    (12, 14), (14, 16),  # right arm
+    (11, 23), (12, 24), (23, 24),  # torso
+    (23, 25), (25, 27), (27, 29), (29, 31),  # left leg
+    (24, 26), (26, 28), (28, 30), (30, 32),  # right leg
+    # hips to knees to ankles already above; add hip line clarity
+]
+
+# Joints for angle arcs
+KNEE_JOINTS = [(23, 25, 27), (24, 26, 28)]  # hip-knee-ankle per side
+HIP_JOINTS = [(11, 23, 25), (12, 24, 26)]  # shoulder-hip-knee per side
+
+
+def _clamp01(v: float) -> float:
+    return 0.0 if v < 0 else 1.0 if v > 1 else float(v)
 
 
 class HUD:
-    """Overlay for a BGR frame."""
+    """Overlay for a BGR frame. Supports HudState or legacy kwargs."""
 
     def __init__(self, enabled: bool = True) -> None:
         self.enabled = enabled
+        # animation / history state
+        self._last_rep_count: int = 0
+        self._flash_until: float = 0.0
+        self._cue_anim_t: float = 0.0
+        self._last_cue_text: str = ""
+        self._latency_hist: Deque[float] = deque(maxlen=30)
+        self._tempo_hist: List[float] = []
+        self._last_tempo_rep: int = 0
+        self._last_render_ms: float = 0.0
+        self._frame_times: Deque[float] = deque(maxlen=60)
+
+    # ------------------------------------------------------------------
+    # Public API — new + legacy
+    # ------------------------------------------------------------------
 
     def render(
         self,
         frame: Any,
+        hud_state: Any | None = None,
         *,
-        rep_count: int = 0,
-        ttft_ms: float = 0.0,
-        latency_ms: float = 0.0,
-        tokens_per_sec: float = 0.0,
-        cue: str = "",
-        fps: float = 0.0,
+        rep_count: int | None = None,
+        ttft_ms: float | None = None,
+        latency_ms: float | None = None,
+        tokens_per_sec: float | None = None,
+        cue: str | None = None,
+        fps: float | None = None,
+        cue_state: str | None = None,
+        mode: str | None = None,
     ) -> Any:
-        """Draw metrics onto ``frame`` and return it (or return unchanged if off)."""
+        """Draw HUD onto frame.
+
+        Preferred: ``render(frame, hud_state)`` where hud_state is HudState.
+        Legacy: ``render(frame, rep_count=..., ttft_ms=..., ...)`` as called
+        from runner.py.
+        """
         if not self.enabled or frame is None:
             return frame
+        t0 = time.perf_counter()
         try:
-            import cv2
+            import cv2  # noqa: F401
         except ImportError:  # pragma: no cover
             return frame
 
-        lines = [
-            f"REPS {rep_count}",
-            f"TTFT {ttft_ms:6.0f} ms",
-            f"LAT  {latency_ms:6.0f} ms",
-            f"TOK/S {tokens_per_sec:5.1f}",
-            f"FPS  {fps:5.1f}",
-        ]
-        for index, line in enumerate(lines):
-            cv2.putText(
-                frame, line, (12, 28 + index * 24), cv2.FONT_HERSHEY_SIMPLEX,
-                0.65, (0, 255, 0), 2, cv2.LINE_AA,
-            )
-        if cue:
-            cv2.putText(frame, cue[:60], (12, frame.shape[0] - 18),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 0), 1, cv2.LINE_AA)
+        # Normalize inputs
+        state = self._normalize_state(
+            hud_state, rep_count, ttft_ms, latency_ms, tokens_per_sec, cue, fps, cue_state, mode
+        )
+        out = self._render_frame(frame, state)
+        self._last_render_ms = (time.perf_counter() - t0) * 1000.0
+        self._frame_times.append(self._last_render_ms)
+        return out
+
+    @property
+    def last_render_ms(self) -> float:
+        return self._last_render_ms
+
+    @property
+    def avg_render_ms(self) -> float:
+        return sum(self._frame_times) / len(self._frame_times) if self._frame_times else 0.0
+
+    # ------------------------------------------------------------------
+    # Normalization
+    # ------------------------------------------------------------------
+
+    def _normalize_state(self, hud_state, rep_count, ttft_ms, latency_ms, tokens_per_sec, cue, fps, cue_state, mode):
+        """Return dict with canonical fields."""
+        if hud_state is not None:
+            # HudState dataclass
+            try:
+                landmarks = getattr(hud_state, "landmarks", [])
+                joints = getattr(hud_state, "joints", None)
+                rep = getattr(hud_state, "rep", None)
+                c = getattr(hud_state, "cue", None)
+                lat = getattr(hud_state, "latency", None)
+                sess = getattr(hud_state, "session", None)
+                # Extract
+                rep_cnt = rep.count if rep else 0
+                phase = rep.phase if rep else "standing"
+                form_score = rep.last.form_score if rep and rep.last else None
+                # joints angles
+                knee_angle = getattr(joints, "knee_angle", None) if joints else None
+                hip_angle = getattr(joints, "hip_angle", None) if joints else None
+                # cue
+                cue_text = c.text if c else ""
+                cue_st = c.state if c else "idle"
+                # latency
+                ttft = lat.ttft_ms if lat else 0.0
+                total = lat.total_ms if lat else 0.0
+                tps = lat.tok_s if lat else 0.0
+                lat_mode = lat.mode if lat else "mock"
+                # misc
+                fps_v = getattr(hud_state, "fps", 0.0)
+                t = getattr(hud_state, "t", 0.0)
+                last_rep = rep.last if rep and rep.last else None
+                tempo_s = last_rep.tempo_s if last_rep else None
+                return {
+                    "landmarks": landmarks,
+                    "knee_angle": knee_angle,
+                    "hip_angle": hip_angle,
+                    "rep_count": rep_cnt,
+                    "phase": phase,
+                    "form_score": form_score,
+                    "cue_text": cue_text,
+                    "cue_state": cue_st,
+                    "ttft_ms": ttft,
+                    "total_ms": total,
+                    "tok_s": tps,
+                    "mode": lat_mode,
+                    "fps": fps_v,
+                    "t": t,
+                    "last_rep": last_rep,
+                    "frame_idx": getattr(hud_state, "frame_idx", 0),
+                }
+            except Exception:
+                pass
+        # legacy fallback
+        return {
+            "landmarks": [],
+            "knee_angle": None,
+            "hip_angle": None,
+            "rep_count": rep_count if rep_count is not None else 0,
+            "phase": "standing",
+            "form_score": None,
+            "cue_text": cue if cue is not None else "",
+            "cue_state": cue_state if cue_state is not None else ("final" if cue else "idle"),
+            "ttft_ms": ttft_ms if ttft_ms is not None else 0.0,
+            "total_ms": latency_ms if latency_ms is not None else 0.0,
+            "tok_s": tokens_per_sec if tokens_per_sec is not None else 0.0,
+            "mode": (mode or "mock").lower(),
+            "fps": fps if fps is not None else 0.0,
+            "t": 0.0,
+            "last_rep": None,
+            "frame_idx": 0,
+        }
+
+    # ------------------------------------------------------------------
+    # Core renderer
+    # ------------------------------------------------------------------
+
+    def _render_frame(self, frame, s: dict) -> Any:
+        import cv2
+        import numpy as np
+
+        h, w = frame.shape[:2]
+        sc = THEME.scale(h)
+        now = time.perf_counter()
+
+        # track rep flash + tempo history
+        rep_count = int(s["rep_count"])
+        if rep_count != self._last_rep_count and rep_count > 0:
+            self._flash_until = now + 0.45
+            # record tempo if available
+            lr = s.get("last_rep")
+            if lr is not None and lr.index != self._last_tempo_rep:
+                try:
+                    self._tempo_hist.append(float(lr.tempo_s))
+                    self._last_tempo_rep = int(lr.index)
+                except Exception:
+                    pass
+        self._last_rep_count = rep_count
+
+        # track latency sparkline
+        tot = float(s["total_ms"] or 0)
+        if tot > 0:
+            self._latency_hist.append(tot)
+
+        # cue animation
+        cue_text = s["cue_text"] or ""
+        if cue_text != self._last_cue_text:
+            self._cue_anim_t = now
+        self._last_cue_text = cue_text
+
+        # --- skeleton ---
+        landmarks = s["landmarks"]
+        has_person = bool(landmarks) and len(landmarks) == 33
+        form_score = s["form_score"]
+        # if no form_score but we have knee angle, derive rough score
+        if form_score is None and s["knee_angle"] is not None:
+            try:
+                # deeper knee (smaller angle) = better up to 80 deg
+                ka = float(s["knee_angle"])
+                # map 180->0, 80->100
+                form_score = max(0, min(100, (180 - ka) / 100 * 100))
+            except Exception:
+                pass
+        skel_color = THEME.form_color(form_score)
+
+        if has_person:
+            self._draw_skeleton(frame, landmarks, skel_color, sc)
+            self._draw_angle_arcs(frame, landmarks, s, sc)
+        else:
+            self._draw_no_person(frame, sc)
+
+        # --- rep counter + form ring ---
+        self._draw_rep_counter(frame, rep_count, form_score, s["phase"], sc, now)
+
+        # --- cue caption ---
+        self._draw_cue(frame, cue_text, s["cue_state"], sc, now)
+
+        # --- latency strip (bottom) ---
+        self._draw_latency_strip(frame, s, sc)
+
+        # --- tempo sparkline (above latency strip, right side) ---
+        self._draw_tempo_sparkline(frame, sc)
+
+        # --- top bar: fps + phase ---
+        self._draw_top_bar(frame, s, sc)
+
         return frame
+
+    # ------------------------------------------------------------------
+    # Components
+    # ------------------------------------------------------------------
+
+    def _draw_skeleton(self, frame, landmarks, color, sc: float):
+        import cv2
+
+        h, w = frame.shape[:2]
+        pts = []
+        for lm in landmarks:
+            try:
+                x = int(_clamp01(float(lm.x)) * w)
+                y = int(_clamp01(float(lm.y)) * h)
+                v = float(getattr(lm, "visibility", 1.0))
+                pts.append((x, y, v))
+            except Exception:
+                pts.append((0, 0, 0.0))
+
+        # soft glow: draw thicker dim line first, then core line — no overlay copy
+        glow_w = max(2, int(7 * sc))
+        line_w = max(1, int(3 * sc))
+        glow_color = THEME.skeleton_glow
+        for a, b in POSE_CONNECTIONS:
+            if a >= len(pts) or b >= len(pts):
+                continue
+            xa, ya, va = pts[a]
+            xb, yb, vb = pts[b]
+            if va < 0.3 or vb < 0.3:
+                continue
+            cv2.line(frame, (xa, ya), (xb, yb), glow_color, glow_w, cv2.LINE_AA)
+        # core lines
+        for a, b in POSE_CONNECTIONS:
+            if a >= len(pts) or b >= len(pts):
+                continue
+            xa, ya, va = pts[a]
+            xb, yb, vb = pts[b]
+            if va < 0.3 or vb < 0.3:
+                continue
+            cv2.line(frame, (xa, ya), (xb, yb), color, line_w, cv2.LINE_AA)
+
+        # joints
+        r = max(2, int(4 * sc))
+        r_small = max(2, int(3 * sc))
+        for idx, (x, y, v) in enumerate(pts):
+            if v < 0.35:
+                continue
+            # emphasize knees/hips/shoulders
+            rad = r if idx in (11, 12, 23, 24, 25, 26) else r_small
+            cv2.circle(frame, (x, y), rad, (255, 255, 255), -1, cv2.LINE_AA)
+            cv2.circle(frame, (x, y), rad, color, 1, cv2.LINE_AA)
+
+    def _draw_angle_arcs(self, frame, landmarks, s, sc: float):
+        import cv2
+        import math
+
+        h, w = frame.shape[:2]
+
+        def lm_xy(idx: int):
+            lm = landmarks[idx]
+            return (_clamp01(float(lm.x)) * w, _clamp01(float(lm.y)) * h)
+
+        # Knee arcs
+        for side, (a, b, c) in enumerate(KNEE_JOINTS):
+            try:
+                ax, ay = lm_xy(a)
+                bx, by = lm_xy(b)
+                cx, cy = lm_xy(c)
+                ang = self._angle_between(ax, ay, bx, by, cx, cy)
+                self._arc_with_label(frame, int(bx), int(by), ang, sc, is_knee=True)
+            except Exception:
+                continue
+        # Hip arcs - offset slightly
+        for side, (a, b, c) in enumerate(HIP_JOINTS):
+            try:
+                ax, ay = lm_xy(a)
+                bx, by = lm_xy(b)
+                cx, cy = lm_xy(c)
+                ang = self._angle_between(ax, ay, bx, by, cx, cy)
+                self._arc_with_label(frame, int(bx), int(by), ang, sc, is_knee=False)
+            except Exception:
+                continue
+        # Also draw direct label if HUD provided precomputed knee/hip
+        # (already drawn per joint; no extra)
+
+    def _angle_between(self, ax, ay, bx, by, cx, cy) -> float:
+        bax, bay = ax - bx, ay - by
+        bcx, bcy = cx - bx, cy - by
+        dot = bax * bcx + bay * bcy
+        na = math.hypot(bax, bay)
+        nb = math.hypot(bcx, bcy)
+        if na == 0 or nb == 0:
+            return 0.0
+        c = max(-1.0, min(1.0, dot / (na * nb)))
+        return math.degrees(math.acos(c))
+
+    def _arc_with_label(self, frame, cx: int, cy: int, angle: float, sc: float, is_knee: bool):
+        import cv2
+        r = int((18 if is_knee else 16) * sc)
+        thickness = max(1, int(2 * sc))
+        # arc
+        cv2.ellipse(frame, (cx, cy), (r, r), 0, -60, 60, (245, 245, 245), thickness, cv2.LINE_AA)
+        # label
+        txt = f"{angle:.0f}\u00B0"
+        fs = 0.38 * sc
+        th = max(1, int(1.2 * sc))
+        (tw, th2), _ = cv2.getTextSize(txt, cv2.FONT_HERSHEY_SIMPLEX, fs, th)
+        lx = cx + r + 4
+        ly = cy - r - 2 if is_knee else cy + r + 12
+        # clamp to frame
+        h, w = frame.shape[:2]
+        lx = max(2, min(w - tw - 2, lx))
+        ly = max(th2 + 2, min(h - 4, ly))
+        # bg pill
+        pad = int(3 * sc)
+        cv2.rectangle(frame, (lx - pad, ly - th2 - pad), (lx + tw + pad, ly + pad), (18, 18, 22), -1, cv2.LINE_AA)
+        cv2.rectangle(frame, (lx - pad, ly - th2 - pad), (lx + tw + pad, ly + pad), (90, 90, 100), 1, cv2.LINE_AA)
+        cv2.putText(frame, txt, (lx, ly), cv2.FONT_HERSHEY_SIMPLEX, fs, (245, 245, 245), th, cv2.LINE_AA)
+
+    def _draw_rep_counter(self, frame, rep_count: int, form_score, phase: str, sc: float, now: float):
+        import cv2
+        h, w = frame.shape[:2]
+        # position: top-left card
+        card_w = int(150 * sc)
+        card_h = int(96 * sc)
+        x0, y0 = int(12 * sc), int(12 * sc)
+        # flash
+        flashing = now < self._flash_until
+        flash_t = max(0.0, 1 - (self._flash_until - now) / 0.45) if flashing else 1.0
+
+        # card bg — solid for speed
+        bg_col = (38, 38, 44) if flashing else THEME.bg_panel
+        cv2.rectangle(frame, (x0, y0), (x0 + card_w, y0 + card_h), bg_col, -1, cv2.LINE_AA)
+        # border accent
+        border_col = THEME.accent_bright if flashing else THEME.accent
+        cv2.rectangle(frame, (x0, y0), (x0 + card_w, y0 + card_h), border_col, max(1, int(1.5 * sc)), cv2.LINE_AA)
+
+        # form ring (right side of card)
+        cx = x0 + card_w - int(36 * sc)
+        cy = y0 + int(44 * sc)
+        rad = int(28 * sc)
+        thick = max(2, int(4 * sc))
+        # track
+        cv2.circle(frame, (cx, cy), rad, (55, 55, 62), thick, cv2.LINE_AA)
+        # progress arc
+        score = 0 if form_score is None else max(0, min(100, float(form_score)))
+        col = THEME.form_color(score)
+        if score > 0:
+            ang = 360 * score / 100.0
+            cv2.ellipse(frame, (cx, cy), (rad, rad), -90, 0, ang, col, thick, cv2.LINE_AA)
+        # score text inside ring
+        txt_s = f"{score:.0f}"
+        fs = 0.52 * sc
+        th = max(1, int(1.4 * sc))
+        (tw, th2), _ = cv2.getTextSize(txt_s, cv2.FONT_HERSHEY_SIMPLEX, fs, th)
+        cv2.putText(frame, txt_s, (cx - tw // 2, cy + th2 // 2), cv2.FONT_HERSHEY_SIMPLEX, fs, (255, 255, 255), th, cv2.LINE_AA)
+        # small label
+        lbl = "FORM"
+        fs2 = 0.28 * sc
+        (tw2, _), _ = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, fs2, 1)
+        cv2.putText(frame, lbl, (cx - tw2 // 2, cy + rad + int(12 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fs2, THEME.text_dim, 1, cv2.LINE_AA)
+
+        # rep number (large)
+        # animate scale on flash
+        scale_boost = 0.18 * math.sin(flash_t * math.pi) if flashing else 0.0
+        fs_rep = (1.35 + scale_boost) * sc
+        rep_txt = str(rep_count)
+        th_rep = max(2, int(2.2 * sc))
+        (twr, thr), _ = cv2.getTextSize(rep_txt, cv2.FONT_HERSHEY_SIMPLEX, fs_rep, th_rep)
+        rx = x0 + int(14 * sc)
+        ry = y0 + int(52 * sc)
+        # flash glow behind number
+        if flashing:
+            cv2.putText(frame, rep_txt, (rx, ry), cv2.FONT_HERSHEY_SIMPLEX, fs_rep, (255, 255, 255), th_rep + 2, cv2.LINE_AA)
+        cv2.putText(frame, rep_txt, (rx, ry), cv2.FONT_HERSHEY_SIMPLEX, fs_rep, (255, 255, 255), th_rep, cv2.LINE_AA)
+        # label
+        lab = "REPS"
+        fsl = 0.34 * sc
+        cv2.putText(frame, lab, (rx, y0 + int(18 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fsl, THEME.text_secondary, 1, cv2.LINE_AA)
+        # phase
+        phase_txt = phase.upper()
+        fsp = 0.30 * sc
+        phase_col = THEME.text_secondary
+        if phase == "bottom":
+            phase_col = THEME.warning
+        elif phase == "ascending":
+            phase_col = THEME.accent
+        cv2.putText(frame, phase_txt, (rx, y0 + card_h - int(10 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fsp, phase_col, 1, cv2.LINE_AA)
+
+    def _draw_cue(self, frame, cue_text: str, cue_state: str, sc: float, now: float):
+        import cv2
+        h, w = frame.shape[:2]
+        if cue_state == "idle" and not cue_text:
+            return
+        # bottom-center caption
+        # animate in: slide up + fade (simulate with alpha via overlay)
+        anim_age = now - self._cue_anim_t
+        slide = max(0.0, 1.0 - min(1.0, anim_age / 0.28))
+        y_off = int(10 * sc * slide)
+
+        # choose text
+        display = cue_text
+        prefix = ""
+        if cue_state == "pending":
+            # thinking dots
+            dots = "." * (int(now * 3) % 4)
+            display = f"Thinking{dots}"
+            prefix = ""
+        elif cue_state == "streaming" and cue_text:
+            display = cue_text + "▌"
+
+        if not display:
+            return
+
+        # wrap/truncate for width
+        max_w = w - int(24 * sc)
+        fs = 0.52 * sc
+        th = max(1, int(1.6 * sc))
+        # bold feel: draw twice or thicker
+        # auto-shrink if too wide
+        (tw, th2), _ = cv2.getTextSize(display, cv2.FONT_HERSHEY_SIMPLEX, fs, th)
+        while tw > max_w and fs > 0.30 * sc:
+            fs -= 0.04 * sc
+            (tw, th2), _ = cv2.getTextSize(display, cv2.FONT_HERSHEY_SIMPLEX, fs, th)
+
+        # pill bg
+        pad_x, pad_y = int(14 * sc), int(8 * sc)
+        pill_w = tw + pad_x * 2
+        pill_h = th2 + pad_y * 2
+        x0 = (w - pill_w) // 2
+        y0 = h - int(56 * sc) - pill_h + y_off
+        y0 = max(int(110 * sc), y0)  # don't overlap rep card
+        # draw pill — solid
+        cv2.rectangle(frame, (x0, y0), (x0 + pill_w, y0 + pill_h), (22, 22, 26), -1, cv2.LINE_AA)
+        cv2.rectangle(frame, (x0, y0), (x0 + pill_w, y0 + pill_h), THEME.accent if cue_state in ("streaming", "final", "pending") else (80, 80, 90), max(1, int(1.2 * sc)), cv2.LINE_AA)
+        # text
+        col = (255, 255, 255) if cue_state != "pending" else THEME.text_secondary
+        cv2.putText(frame, display, (x0 + pad_x, y0 + pill_h - pad_y - 2), cv2.FONT_HERSHEY_SIMPLEX, fs, col, th, cv2.LINE_AA)
+
+        # small "COACH" label above pill
+        lbl = "COACH"
+        fsl = 0.28 * sc
+        (twl, _), _ = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, fsl, 1)
+        cv2.putText(frame, lbl, (x0 + (pill_w - twl) // 2, y0 - int(6 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fsl, THEME.text_dim, 1, cv2.LINE_AA)
+
+    def _draw_latency_strip(self, frame, s, sc: float):
+        import cv2
+        h, w = frame.shape[:2]
+        strip_h = int(28 * sc)
+        y0 = h - strip_h
+        # bg — solid
+        cv2.rectangle(frame, (0, y0), (w, h), THEME.bg_panel, -1)
+        cv2.line(frame, (0, y0), (w, y0), THEME.grid, 1, cv2.LINE_AA)
+
+        mode = (s["mode"] or "mock").lower()
+        if mode == "live":
+            badge_col, badge_txt = THEME.badge_live, "LIVE"
+        elif mode == "simulated":
+            badge_col, badge_txt = THEME.badge_sim, "SIMULATED"
+        else:
+            badge_col, badge_txt = THEME.badge_mock, "MOCK"
+        # badge pill left
+        fs = 0.36 * sc
+        th = 1
+        (tw, th2), _ = cv2.getTextSize(badge_txt, cv2.FONT_HERSHEY_SIMPLEX, fs, th)
+        pad = int(6 * sc)
+        bx0, by0 = int(8 * sc), y0 + (strip_h - (th2 + pad)) // 2
+        bx1, by1 = bx0 + tw + pad * 2, by0 + th2 + pad
+        cv2.rectangle(frame, (bx0, by0), (bx1, by1), badge_col, -1, cv2.LINE_AA)
+        # text contrast: dark on light badges
+        txt_col = (20, 20, 20) if mode != "simulated" else (255, 255, 255)
+        cv2.putText(frame, badge_txt, (bx0 + pad, by1 - pad // 2 - 1), cv2.FONT_HERSHEY_SIMPLEX, fs, txt_col, th, cv2.LINE_AA)
+
+        # metrics
+        x = bx1 + int(14 * sc)
+        fsv = 0.34 * sc
+        fsl = 0.28 * sc
+        metrics = [
+            ("TTFT", f"{s['ttft_ms']:.0f} ms"),
+            ("TOTAL", f"{s['total_ms']:.0f} ms"),
+            ("TOK/S", f"{s['tok_s']:.1f}"),
+        ]
+        for label, val in metrics:
+            (twl, _), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, fsl, 1)
+            (twv, thv), _ = cv2.getTextSize(val, cv2.FONT_HERSHEY_SIMPLEX, fsv, 1)
+            if x + twl + twv + int(18 * sc) > w - int(80 * sc):
+                break
+            cv2.putText(frame, label, (x, y0 + strip_h // 2 - 4), cv2.FONT_HERSHEY_SIMPLEX, fsl, THEME.text_dim, 1, cv2.LINE_AA)
+            cv2.putText(frame, val, (x, y0 + strip_h - int(6 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fsv, THEME.text_primary, 1, cv2.LINE_AA)
+            x += max(twl, twv) + int(18 * sc)
+
+        # sparkline (right side)
+        self._draw_sparkline(frame, int(w - int(72 * sc)), y0 + int(4 * sc), int(64 * sc), strip_h - int(8 * sc), self._latency_hist, THEME.accent, sc)
+
+        # fps tiny right
+        fps_txt = f"{s['fps']:.1f} FPS"
+        (twf, _), _ = cv2.getTextSize(fps_txt, cv2.FONT_HERSHEY_SIMPLEX, fsl, 1)
+        cv2.putText(frame, fps_txt, (w - twf - int(8 * sc), y0 - int(6 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fsl, THEME.text_dim, 1, cv2.LINE_AA)
+
+    def _draw_sparkline(self, frame, x0, y0, w, h, values, color, sc):
+        import cv2
+        if len(values) < 2:
+            return
+        vals = list(values)[-20:]
+        mn, mx = min(vals), max(vals)
+        span = max(1.0, mx - mn)
+        # grid
+        cv2.rectangle(frame, (x0, y0), (x0 + w, y0 + h), THEME.grid, 1, cv2.LINE_AA)
+        pts = []
+        for i, v in enumerate(vals):
+            x = x0 + int(i / max(1, len(vals) - 1) * (w - 2)) + 1
+            y = y0 + h - 1 - int((v - mn) / span * (h - 2))
+            pts.append((x, y))
+        for i in range(1, len(pts)):
+            cv2.line(frame, pts[i - 1], pts[i], color, max(1, int(1.2 * sc)), cv2.LINE_AA)
+        # dot on last
+        if pts:
+            cv2.circle(frame, pts[-1], max(1, int(2 * sc)), color, -1, cv2.LINE_AA)
+
+    def _draw_tempo_sparkline(self, frame, sc: float):
+        import cv2
+        if len(self._tempo_hist) < 1:
+            return
+        h, w = frame.shape[:2]
+        # small card bottom-right above latency strip
+        card_w, card_h = int(96 * sc), int(42 * sc)
+        x0 = w - card_w - int(10 * sc)
+        y0 = h - int(28 * sc) - card_h - int(10 * sc)
+        if y0 < int(110 * sc):
+            return
+        cv2.rectangle(frame, (x0, y0), (x0 + card_w, y0 + card_h), THEME.bg_panel, -1, cv2.LINE_AA)
+        cv2.rectangle(frame, (x0, y0), (x0 + card_w, y0 + card_h), THEME.grid, 1, cv2.LINE_AA)
+        # title
+        cv2.putText(frame, "TEMPO s", (x0 + int(6 * sc), y0 + int(12 * sc)), cv2.FONT_HERSHEY_SIMPLEX, 0.28 * sc, THEME.text_dim, 1, cv2.LINE_AA)
+        # sparkline
+        self._draw_sparkline(frame, x0 + int(6 * sc), y0 + int(16 * sc), card_w - int(12 * sc), card_h - int(20 * sc), self._tempo_hist, THEME.accent_bright, sc)
+        # min/median/max
+        if len(self._tempo_hist) >= 1:
+            vals = sorted(self._tempo_hist)
+            mn, mx = vals[0], vals[-1]
+            med = vals[len(vals) // 2] if len(vals) % 2 == 1 else (vals[len(vals) // 2 - 1] + vals[len(vals) // 2]) / 2
+            # show last value big? no, show summary if >2 reps
+            if len(vals) >= 3:
+                txt = f"{mn:.1f}/{med:.1f}/{mx:.1f}"
+            else:
+                txt = f"{self._tempo_hist[-1]:.1f}s"
+            cv2.putText(frame, txt, (x0 + int(6 * sc), y0 + card_h - int(4 * sc)), cv2.FONT_HERSHEY_SIMPLEX, 0.28 * sc, THEME.text_secondary, 1, cv2.LINE_AA)
+
+    def _draw_top_bar(self, frame, s, sc: float):
+        import cv2
+        h, w = frame.shape[:2]
+        # already have rep card top-left; add top-right info: time + mode details
+        # subtle: show render time if >5ms warn
+        txt = f"HUD {self._last_render_ms:.1f}ms"
+        col = THEME.text_dim if self._last_render_ms < 5 else THEME.warning
+        fs = 0.28 * sc
+        (tw, _), _ = cv2.getTextSize(txt, cv2.FONT_HERSHEY_SIMPLEX, fs, 1)
+        cv2.putText(frame, txt, (w - tw - int(8 * sc), int(14 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fs, col, 1, cv2.LINE_AA)
+
+    def _draw_no_person(self, frame, sc: float):
+        import cv2
+        h, w = frame.shape[:2]
+        msg = "step into frame"
+        fs = 0.62 * sc
+        th = max(1, int(1.6 * sc))
+        (tw, th2), _ = cv2.getTextSize(msg, cv2.FONT_HERSHEY_SIMPLEX, fs, th)
+        x0 = (w - tw) // 2
+        y0 = h // 2
+        # pill
+        pad = int(12 * sc)
+        cv2.rectangle(frame, (x0 - pad, y0 - th2 - pad), (x0 + tw + pad, y0 + pad), (26, 26, 32), -1, cv2.LINE_AA)
+        cv2.rectangle(frame, (x0 - pad, y0 - th2 - pad), (x0 + tw + pad, y0 + pad), THEME.text_dim, 1, cv2.LINE_AA)
+        cv2.putText(frame, msg, (x0, y0), cv2.FONT_HERSHEY_SIMPLEX, fs, THEME.text_secondary, th, cv2.LINE_AA)
+        # hint
+        hint = "stand back \u2022 full body visible"
+        fsh = 0.32 * sc
+        (twh, _), _ = cv2.getTextSize(hint, cv2.FONT_HERSHEY_SIMPLEX, fsh, 1)
+        cv2.putText(frame, hint, ((w - twh) // 2, y0 + int(20 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fsh, THEME.text_dim, 1, cv2.LINE_AA)

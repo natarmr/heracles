@@ -8,10 +8,14 @@ all exit paths, including Ctrl-C and initialization failures.
 
 from __future__ import annotations
 
+import json
 import time
-from typing import Callable
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any, Callable
 
 from .capture import Capture
+from .contract import CueState, HudState, Joints, Landmark, LastRep, LatencyState, RepState, SessionInfo
 from .llm import LLMClient
 from .metrics import SessionLogger
 from .pose import PoseEstimator
@@ -40,6 +44,8 @@ class SessionRunner:
         max_frames: int | None = None,
         allow_empty: bool = False,
         on_cue: Callable[[str], None] | None = None,
+        record_state_path: str | Path | None = None,
+        latest_state: Any | None = None,
     ) -> None:
         self.settings = settings
         self.capture = capture
@@ -55,6 +61,8 @@ class SessionRunner:
         self.max_frames = max_frames
         self.allow_empty = allow_empty
         self.on_cue = on_cue
+        self.record_state_path = Path(record_state_path) if record_state_path else None
+        self.latest_state = latest_state
         self.latest_cue = ""
         self.latest_metrics = CueResult(0, 0, 0)
         self._fps = 0.0
@@ -62,6 +70,11 @@ class SessionRunner:
         self.processed_frames = 0
         self.stop_reason = "end_of_video"
         self.speech_results: list[SpeechResult] = []
+        self._wall_started = 0.0
+        self._hud_state_count = 0
+        if self.record_state_path is not None:
+            self.record_state_path.parent.mkdir(parents=True, exist_ok=True)
+            self.record_state_path.write_text("", encoding="utf-8")
 
     def run(self) -> dict:
         """Process frames until end-of-source, frame cap or injected stop.
@@ -71,6 +84,7 @@ class SessionRunner:
         instead of quietly continuing with misleading angles.
         """
         wall_started = time.perf_counter()
+        self._wall_started = wall_started
         next_frame_deadline = wall_started
         status = "ok"
         error = ""
@@ -106,6 +120,7 @@ class SessionRunner:
                 if result.cue_request is not None:
                     self.pipeline.submit(result.cue_request)
                 self._consume_events(self.pipeline.drain())
+                self._publish_hud_state(landmarks, result)
 
                 elapsed = max(time.perf_counter() - wall_started, 1e-9)
                 self._fps = self.frames_read / elapsed
@@ -202,6 +217,86 @@ class SessionRunner:
                         else "error" if result.error else "spoken"
                     ),
                 )
+
+    def _publish_hud_state(self, landmarks: Any | None, result: Any) -> None:
+        """Build HudState for this frame and publish to thread-safe holder + JSONL."""
+        try:
+            t = time.perf_counter() - self._wall_started
+            fps = self._fps or float(getattr(self.capture, 'fps', 30) or 30)
+            lm_list: list[Landmark] = []
+            if landmarks is not None:
+                try:
+                    if len(landmarks) == 33:
+                        for lm in landmarks:
+                            x = float(getattr(lm, 'x', lm[0] if isinstance(lm, (list, tuple)) else 0.5))
+                            y = float(getattr(lm, 'y', lm[1] if isinstance(lm, (list, tuple)) else 0.5))
+                            v = float(getattr(lm, 'visibility', getattr(lm, 'z', 0.9)))
+                            v = max(0.0, min(1.0, v if 0 <= v <= 1 else 0.9))
+                            x = max(0.0, min(1.0, x))
+                            y = max(0.0, min(1.0, y))
+                            lm_list.append(Landmark(x=x, y=y, visibility=v))
+                except Exception:
+                    lm_list = []
+            joints = Joints()
+            if getattr(result, 'angles', None):
+                ang = result.angles
+                joints = Joints(
+                    knee_angle=ang.get('knee'),
+                    hip_angle=ang.get('hip'),
+                    torso_lean_deg=ang.get('torso_lean_deg'),
+                )
+            phase = "standing"
+            try:
+                phase_map = {"up": "standing", "down": "bottom"}
+                phase = phase_map.get(getattr(self.session.counter, 'state', 'up'), "standing")
+                if result.rep is not None:
+                    phase = "standing"
+            except Exception:
+                pass
+            last_rep = None
+            if getattr(self.session.counter, 'count', 0) > 0 and getattr(result, 'rep', None) is not None:
+                r = result.rep
+                try:
+                    last_rep = LastRep(index=r.rep_index, depth_deg=float(r.depth_deg), tempo_s=float(r.tempo_s), drift_deg=float(r.drift_deg or 0.0), form_score=85.0 if r.valid else 45.0)
+                except Exception:
+                    last_rep = None
+            elif getattr(self.session, 'rep_history', None):
+                try:
+                    hist = self.session.rep_history[-1]
+                    last_rep = LastRep(index=hist.rep_index, depth_deg=float(hist.depth_deg), tempo_s=float(hist.tempo_s), drift_deg=float(hist.drift_deg or 0.0), form_score=85.0 if hist.valid else 45.0)
+                except Exception:
+                    last_rep = None
+            rep_state = RepState(count=self.session.rep_count, phase=phase, last=last_rep)
+            cue_state = CueState(text=self.latest_cue, state="final" if self.latest_cue else "idle", age_ms=0.0)
+            mode = "mock" if self.settings.is_mock_llm else "live"
+            latency = LatencyState(mode=mode, ttft_ms=float(self.latest_metrics.ttft_ms or 0), total_ms=float(self.latest_metrics.generation_ms or 0), tok_s=float(self.latest_metrics.tokens_per_sec or 0), median_ttft_ms=float(self.latest_metrics.ttft_ms or 0), p95_total_ms=float(self.latest_metrics.generation_ms or 0), n_calls=1 if self.latest_metrics.cue else 0)
+            session_info = SessionInfo(id=self.logger.session_id, exercise="squat", source="camera")
+            try:
+                src = self.settings.source
+                if src:
+                    session_info = SessionInfo(id=self.logger.session_id, exercise="squat", source="file")
+                elif getattr(self.capture, '_frames', None) is not None:
+                    session_info = SessionInfo(id=self.logger.session_id, exercise="squat", source="mock")
+                else:
+                    session_info = SessionInfo(id=self.logger.session_id, exercise="squat", source="camera")
+            except Exception:
+                pass
+            state = HudState(t=round(t,3), frame_idx=self.frames_read, fps=float(fps), session=session_info, landmarks=lm_list, joints=joints, rep=rep_state, cue=cue_state, latency=latency)
+            if self.latest_state is not None:
+                try:
+                    self.latest_state.set(state)
+                except Exception:
+                    pass
+            if self.record_state_path is not None:
+                try:
+                    line = json.dumps(asdict(state), sort_keys=True)
+                    with self.record_state_path.open("a", encoding="utf-8") as fh:
+                        fh.write(line + "\n")
+                except Exception:
+                    pass
+            self._hud_state_count += 1
+        except Exception:
+            pass
 
     @staticmethod
     def _cleanup_error(existing: str, exc: Exception) -> str:

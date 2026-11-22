@@ -1,0 +1,74 @@
+Read AGENTS.md and docs/HANDOFF.md first, then docs/DEVLOG.md (last 10 entries) and PLAN.md. Milestones 0-5 are done. You are now doing milestones 6, 7 and 8 for RepCoach, in order, with STOP gates where you need something from me. Do not skip ahead, and do not start milestone 9 or later.
+
+## Global rules
+- Verify against the repo before acting: run `git status`, `git log --oneline -5`, and `python -m pytest -q` first. If it isn't green, fix that before anything else and log it.
+- Never print, log, screenshot or commit secrets. Never show .env contents. Env var names only.
+- Never fabricate a measurement. Every number in logs, docs, UI or commit messages must come from a real run. Mock numbers must be labeled MOCK, anything simulated must be labeled SIMULATED.
+- Commit after each logical step with an informative message. Tests must pass before every commit. Keep Windows (py -3.12, PowerShell) working and keep Pi 5 portability (capture/pose/speak/llm stay behind interfaces).
+- Keep a build story for a blog: append a timestamped (ISO) entry to docs/DEVLOG.md for every decision (with alternatives), bug (symptom, cause, fix), measurement (real numbers, conditions) and plan change. Add quotable moments, surprising numbers and clip ideas (with a suggested caption) to docs/BLOG_NOTES.md.
+- Ask before changing scope, public interfaces or repcoach/contract.py. Anything outside these three milestones goes in docs/REQUESTS.md.
+
+# MILESTONE 6: Real-world validation
+
+Goal: replace placeholders and mock numbers with real ones, and make cues correct and fast enough to land before the next rep.
+
+6.1 Live LLM measurement
+- STOP and ask me to confirm .env has the base URL, model name and key (names only, never values) and REPCOACH_LLM_MODE=live. Ask which model the hackathon track allows if it isn't in AGENTS.md.
+- Run `scripts/smoke_llm_latency.py --n 20` in live mode with the actual coaching prompt shape (compact JSON stats, <=10-word cue), not a toy prompt. Record median, p95 and worst for: time to first token, total latency, tokens/sec, and also the client-side overhead before the request leaves. Run it at two different times and note the difference. Write the real numbers to DEVLOG and BLOG_NOTES, clearly labeled LIVE, with date/time and conditions (network type, reasoning effort setting).
+- Check what the model returns when reasoning is on versus low and use the lowest setting that gives good cues. Log what you tried and the effect on latency.
+- Confirm the 10-word cap holds and handle empty, over-long and non-English replies.
+
+6.2 Timing budget
+- From the real numbers, write docs/TIMING.md: a per-rep timeline (rep end detected -> prompt built -> request sent -> first token -> cue complete -> speech starts -> speech ends), with measured values, and state what fraction of typical rep duration the cue consumes. Decide a policy for cues that would arrive after the next rep started (drop, shorten, or queue) and implement it with tests.
+
+6.3 Real clips and tuning
+- STOP and ask me for squat clips in a known folder (side-on, hip height, good lighting): at least one good-form set and sets with specific faults (shallow depth, knees caving, forward lean, fast tempo). Ask me to describe what each clip contains and where the true rep boundaries are (I will give approximate rep counts per clip).
+- Run pose on each clip, log real detection rate (frames with a person / total), landmark visibility problems and angle noise. Tune down_deg, up_deg, min_dwell and the smoothing alpha so counted reps match my ground truth, with hysteresis that prevents double counts. Turn each clip's expected rep count into a regression test (store only small derived angle sequences or metadata in the repo, not the video files; add the videos to .gitignore).
+- Report accuracy per clip honestly (counted vs true), including failures.
+
+6.4 Cue quality
+- Improve the prompt with few-shot examples so cues are specific, imperative and varied ("Knees out." "Chest up, go deeper."), and occasionally brief praise when the rep is good. Add a cooldown, a no-repeat window and a rule not to nag on consecutive good reps. Evaluate on the fault clips: for each, list the cue produced. Don't claim form correctness beyond the stats we measure.
+
+Gate 6: tests pass, TIMING.md has real numbers, all clips' rep counts match ground truth (or failures are documented), DEVLOG updated. Show me the summary table and wait for my OK before milestone 7.
+
+# MILESTONE 7: OpenClaw integration
+
+Goal: control RepCoach from chat through OpenClaw, and get a session summary back.
+
+7.1 Research first (don't guess)
+- Read OpenClaw's docs for how skills, tools or MCP servers are registered in this install (look in the repo/docs, `openclaw --help`, and the config directory). STOP and ask me for the docs link or the exact mechanism if you can't find it. Write what you found, including file locations and the config format, in docs/OPENCLAW_INTEGRATION.md before building anything. Mark unverified assumptions with [CHECK].
+- Ask me which chat channel I'll demo with (Telegram, WhatsApp, web chat) and what the gateway setup looks like.
+
+7.2 Control server (repcoach/server.py, FastAPI, localhost only by default)
+- POST /start {exercise, strictness: "easy"|"normal"|"strict", source} ; POST /stop ; GET /status (state, rep count, last cue, live latency stats) ; GET /summary (reps, best and worst rep with timestamps, tempo trend, drift trend, median/p95 latency, plain-text recap suitable for a chat message) ; optional GET /snapshot (the worst rep's frame, saved locally).
+- Only one session at a time, clear error responses, graceful shutdown, no blocking of the frame loop. Add a simple auth token read from an env var (name only in docs) so it isn't open to every program on the machine, and bind to 127.0.0.1.
+- Strictness changes thresholds and cue style; log what it changes.
+- Tests with FastAPI's test client using the mock source and mock LLM.
+
+7.3 OpenClaw skill/tool
+- Implement the skill or tool using the mechanism you documented: natural phrases like "start a squat set, strict form", "stop", "how did that go?", "go easy on me" map to the endpoints; replies are short and chat-friendly, and include the summary text and the snapshot if supported. Keep the skill file small and readable.
+- Test end to end through OpenClaw with the mock source first, then the live source. Record real round-trip times for chat command -> session started, and for /summary. Log them.
+- Don't make the demo depend on anything unverified: if a feature of OpenClaw doesn't work as documented, log it, pick the simplest working alternative, and tell me.
+
+Gate 7: I can start and stop a session and get a summary from my real chat channel. Show me the transcript of one full interaction (with secrets redacted) and wait for my OK before milestone 8.
+
+# MILESTONE 8: Polish and robustness
+
+8.1 HUD (repcoach/ui.py, ui_theme.py)
+- Consume the HudState contract only. Required: glowing skeleton that shifts green->amber->red with form quality; knee and hip angle arcs with degree values; large rep counter and form-score ring with a short flash on each rep; cue caption with pending/streaming/final states; latency strip (TTFT, total, tok/s) with a mode badge LIVE/MOCK/SIMULATED; tempo sparkline; clear "step into frame" state; end-of-session summary card. Single theme file (dark, high contrast, one accent color), sizes scale from window height so it works at 480p and 1080p. Measure and log per-frame render time; it must stay under 5 ms. scripts/ui_demo.py should run it on the mock feed and export a 10-second clip for review.
+- form_score is a UI heuristic, not a medical measure; say so in docs.
+
+8.2 Failure handling
+- Inject and test: API timeout, 401, malformed stream, empty response, TTS failure, camera disconnect, person leaving frame mid-rep, clip ending mid-rep. The app must keep counting reps, show a clear degraded-state indicator, and never crash or freeze. Add retries with a short timeout so one slow call doesn't stall the experience.
+
+8.3 Preflight
+- scripts/preflight.py prints a green/red checklist: camera opens, pose model file present, env var names present (never values), TTS works, API reachable with a real measured round trip, server starts, OpenClaw channel reachable, free disk space for recordings. Exit non-zero on red.
+
+8.4 Hygiene
+- Run a secrets scan over the working tree and the full git history (key patterns, .env, logs). Confirm redaction still doesn't eat metrics. Confirm .gitignore covers .env, logs, videos, models. Update README quick start and verify it from a clean checkout in a fresh venv.
+- Update docs/HANDOFF.md to the new state.
+
+Gate 8: tests green, preflight all green, the HUD exported clip looks demo-ready, secrets scan clean. Show me a final status report and stop. Do NOT begin the demo recording or content work.
+
+## Output at each gate
+Report: what changed (file list), exact commands to run it, real numbers with conditions, test count, DEVLOG entries added, open questions and risks, and exactly what you need from me next.
