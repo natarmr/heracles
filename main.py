@@ -16,6 +16,7 @@ from dataclasses import replace
 from repcoach.capture import SyntheticCapture, create_capture
 from repcoach.coach import Coach
 from repcoach.config import Settings
+from repcoach.exercises import UnknownExercise, registry, select_exercise
 from repcoach.llm import create_client
 from repcoach.metrics import SessionLogger
 from repcoach.pose import SyntheticPose, create_pose_estimator
@@ -28,6 +29,8 @@ def build_parser() -> argparse.ArgumentParser:
     """Parse session flags, preserving the milestone-0 CLI names."""
     parser = argparse.ArgumentParser(description="RepCoach real-time form coach")
     parser.add_argument("--source", help="video file path, 'camera' for webcam, or camera index (overrides .env)")
+    parser.add_argument("--exercise", default="squat", help="registered exercise (default: squat)")
+    parser.add_argument("--list-exercises", action="store_true", help="list exercises and validation status")
     parser.add_argument("--mock", action="store_true", help="force offline mock LLM")
     parser.add_argument("--llm", choices=("mock", "live"), default=None, help="LLM mode (overrides .env)")
     parser.add_argument("--no-hud", action="store_true", help="disable rendered HUD overlay")
@@ -51,6 +54,15 @@ def run(args=None, *, display_callback=None) -> int:
     ``--display`` is not necessary and no GUI is opened.
     """
     parsed = build_parser().parse_args(args)
+    if parsed.list_exercises:
+        for item in registry.supported():
+            print(f"{item['name']} [{item['status']}] — {item['camera_view_required']} view")
+        return 0
+    try:
+        definition = select_exercise(parsed.exercise)
+    except UnknownExercise as exc:
+        print(f"FAIL: {exc}")
+        return 2
     settings = Settings.from_env()
     if parsed.mock:
         settings = replace(settings, llm_mode="mock")
@@ -100,10 +112,10 @@ def run(args=None, *, display_callback=None) -> int:
         from repcoach.runtime import CoachingPipeline
 
         pipeline = CoachingPipeline(
-            settings, llm, speaker, coach=Coach(settings)
+            settings, llm, speaker, coach=Coach(settings, definition.name)
         )
         speaker = None
-        session = RepSession(settings)
+        session = RepSession(settings, exercise=definition)
 
         def on_cue(text: str) -> None:
             print(f"cue rep={session.rep_count}: {text}", flush=True)

@@ -19,6 +19,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from .exercises import UnknownExercise, registry
+
 STRICTNESS_MAP = {
     "easy": {"down_deg": 130, "up_deg": 155, "cue_style": "encouraging"},
     "normal": {"down_deg": 125, "up_deg": 160, "cue_style": "balanced"},
@@ -57,27 +59,33 @@ class SessionManager:
         self._log_path: str | None = None
         self._start_time: float | None = None
         self._stop_requested = False
+        self._exercise = registry.select("squat")
 
     def start(self, exercise: str = "squat", strictness: str = "normal", source: str | None = None) -> dict[str, Any]:
+        try:
+            definition = registry.select(exercise)
+        except UnknownExercise as exc:
+            return {"error": "unknown_exercise", "detail": str(exc), "supported_exercises": registry.supported()}
         with self._lock:
             if self._thread and self._thread.is_alive():
                 return {"error": "busy", "detail": "session already running"}
             if strictness not in STRICTNESS_MAP:
                 return {"error": "bad_strictness", "detail": f"strictness must be one of {list(STRICTNESS_MAP)}"}
             self._state = "starting"
+            self._exercise = definition
             self._strictness = strictness
             self._stop_requested = False
             self._rep_count = 0
             self._last_cue = ""
             self._summary = None
-            mapping = STRICTNESS_MAP[strictness]
+            mapping = {**STRICTNESS_MAP[strictness], **definition.thresholds(strictness)}
             # log mapping to stderr/devlog via print (secret-free)
             # Launch background thread that runs SessionRunner
             self._start_time = time.perf_counter()
             thread = threading.Thread(target=self._run_session, args=(exercise, strictness, source, mapping), daemon=True)
             self._thread = thread
             thread.start()
-            return {"status": "started", "exercise": exercise, "strictness": strictness, "thresholds": mapping, "source": source or "camera"}
+            return {"status": "started", "exercise": definition.name, "exercise_status": definition.status.value, "strictness": strictness, "thresholds": mapping, "source": source or "camera"}
 
     def _run_session(self, exercise: str, strictness: str, source: str | None, mapping: dict):
         try:
@@ -94,7 +102,7 @@ class SessionManager:
             # apply strictness mapping via RepCounter thresholds (not via Settings)
             # we inject a custom RepCounter
             counter = RepCounter(down_deg=mapping["down_deg"], up_deg=mapping["up_deg"])
-            session = RepSession(settings, counter=counter)
+            session = RepSession(settings, counter=counter, exercise=self._exercise)
             # mock source for tests: source=="mock" or exercise mock
             if source == "mock" or (source is None and exercise == "mock"):
                 capture = SyntheticCapture(frames=120)
@@ -164,7 +172,7 @@ class SessionManager:
 
     def status(self) -> dict[str, Any]:
         with self._lock:
-            return {"state": self._state, "rep_count": self._rep_count, "last_cue": self._last_cue, "latency": dict(self._latency), "strictness": self._strictness, "log_path": self._log_path}
+            return {"state": self._state, "exercise": self._exercise.name, "exercise_status": self._exercise.status.value, "rep_count": self._rep_count, "last_cue": self._last_cue, "latency": dict(self._latency), "strictness": self._strictness, "log_path": self._log_path}
 
     def summary(self) -> dict[str, Any]:
         with self._lock:
@@ -215,6 +223,13 @@ def create_app() -> Any:
                 return JSONResponse(status_code=409, content=result)
             return JSONResponse(status_code=400, content=result)
         return result
+
+    @app.get("/exercises")
+    def exercises(authorization: str | None = Header(default=None), token: str | None = Query(default=None)):
+        auth = _auth_ok(authorization, token)
+        if auth:
+            return auth
+        return {"exercises": registry.supported()}
 
     @app.post("/stop")
     def stop(authorization: str | None = Header(default=None), token: str | None = Query(default=None)):

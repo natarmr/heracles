@@ -17,6 +17,7 @@ from typing import Any, Callable
 from .angles import joint_angles
 from .coach import Coach, FeaturePack
 from .config import Settings
+from .exercises import ExerciseDefinition, select_exercise
 from .reps import RepCounter, RepEvent
 
 @dataclass(frozen=True)
@@ -83,9 +84,16 @@ class RepSession:
         counter: RepCounter | None = None,
         coach: Coach | None = None,
         clock: Callable[[], float] = time.perf_counter,
+        exercise: str | ExerciseDefinition = "squat",
     ) -> None:
         self.settings = settings
-        self.counter = counter if counter is not None else RepCounter()
+        self.exercise = exercise if isinstance(exercise, ExerciseDefinition) else select_exercise(exercise)
+        self.counter = counter if counter is not None else RepCounter(
+            down_deg=self.exercise.down_deg,
+            up_deg=self.exercise.up_deg,
+            min_dwell=self.exercise.min_dwell,
+            alpha=self.exercise.smoothing,
+        )
         self.coach = coach if coach is not None else Coach(settings)
         self.clock = clock
         self.started_at_s = self.clock()
@@ -131,7 +139,9 @@ class RepSession:
             return FrameResult(number, timestamp_ms)
         self.frames_with_pose += 1
         rep = self.counter.update(
-            angles["knee"], now_s=observed_at_s - self.started_at_s, angles=angles
+            angles[self.exercise.tracked_angle],
+            now_s=observed_at_s - self.started_at_s,
+            angles=angles,
         )
         result = FrameResult(
             number, timestamp_ms, rep=rep, pose_detected=True, angles=angles
@@ -166,7 +176,7 @@ class RepSession:
                 )
         self._last_cue_timestamp_ms = timestamp_ms
         self._last_cue_time_s = observed_at_s
-        prompt = self.coach.build_prompt(features)
+        prompt = self.coach.build_prompt(features, exercise=self.exercise.name)
         request = CueRequest(
             rep.rep_index, number, timestamp_ms, prompt, features, observed_at_s
         )

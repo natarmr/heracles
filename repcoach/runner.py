@@ -479,18 +479,20 @@ class SessionRunner:
                     object.__setattr__(latency, "error", self.latest_metrics.error)
             except Exception:
                 pass
-            session_info = SessionInfo(id=self.logger.session_id, exercise="squat", source="camera")
+            exercise_name = self.session.exercise.name
+            session_info = SessionInfo(id=self.logger.session_id, exercise=exercise_name, source="camera")
             try:
                 src = self.settings.source
                 if src:
-                    session_info = SessionInfo(id=self.logger.session_id, exercise="squat", source="file")
+                    session_info = SessionInfo(id=self.logger.session_id, exercise=exercise_name, source="file")
                 elif getattr(self.capture, '_frames', None) is not None:
-                    session_info = SessionInfo(id=self.logger.session_id, exercise="squat", source="mock")
+                    session_info = SessionInfo(id=self.logger.session_id, exercise=exercise_name, source="mock")
                 else:
-                    session_info = SessionInfo(id=self.logger.session_id, exercise="squat", source="camera")
+                    session_info = SessionInfo(id=self.logger.session_id, exercise=exercise_name, source="camera")
             except Exception:
                 pass
             state = HudState(t=round(t,3), frame_idx=self.frames_read, fps=float(fps), session=session_info, landmarks=lm_list, joints=joints, rep=rep_state, cue=cue_state, latency=latency)
+            object.__setattr__(state, "exercise_status", self.session.exercise.status.value)
             try:
                 alerts = list(getattr(self, '_latest_alerts', []) or [])
                 object.__setattr__(state, 'alerts', alerts)
@@ -571,6 +573,8 @@ class SessionRunner:
         """Return JSON-serializable, secret-free session facts."""
         base = {
             "session_id": self.logger.session_id,
+            "exercise": self.session.exercise.name,
+            "exercise_status": self.session.exercise.status.value,
             "log_path": str(self.logger.path),
             "frames_read": self.frames_read,
             "frames_with_pose": self.session.frames_with_pose,
