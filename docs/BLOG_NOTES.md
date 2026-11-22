@@ -215,3 +215,11 @@ timestamps. Pull concrete entries from there rather than paraphrasing from memor
 - **DEGRADED honesty:** mock run shows MOCK badge, no DEGRADED; when live 429, HUD shows red DEGRADED pill next to badge (tested via 17 graceful tests). Local alerts keep showing even when DEGRADED — that's the fault-tolerance story.
 - **Clip candidate:** side-by-side before/after: without lean pill vs with red banner at bottom; caption: \"The cue waits for Kimi. The safety hint doesn't.\"
 - **Quotable:** \"Forward lean is a cosine, not a cloud call — 0 frames from fault to banner.\"
+
+## Demo recording tooling - 2026-11-22T23:40Z - takes, LOCAL vs AI COACH, 3-2-1
+- **Recording beat:** --demo gives clean full-window HUD (no debug text, tempo sparkline hidden), 3-2-1 countdown (GET READY), larger LIVE/MOCK/DEGRADED badge, LOCAL vs AI COACH labels (red LOCAL pill for pose heuristics vs AI COACH on LLM cues). --record-take N saves takes/take_N.mp4 (1080p if camera supports else native) + .states.jsonl + .alerts.jsonl (timestamp, source local/ai, text, rep index). takes/ gitignored.
+- **Review beat:** scripts/review_takes.py prints table per take (duration, reps, alerts with timestamps/source, fault->alert 0 frames for local, DEGRADED periods, mode) and flags false-looking alerts (shallow at deep knee or lean at upright). Exports 1080p caption-ready PNGs at first alert, corrected rep, final rep into takes/stills/. make_clip.py trims via ffmpeg if found else opencv - states which.
+- **Shotlist beat:** DEMO_SHOTLIST.md 20-sec good -> faulty (immediate LOCAL alert) -> corrected (green flash 0.45s) with side-on hip height 1.5-2m, plain background, 3-5 takes. Preflight, token both shells, close notifications. 3 truthful captions keep LOCAL vs AI COACH and never claim speed without dated live log.
+- **Kimi window:** run_demo.ps1 -Demo -Live checks logs/kimi_probe.jsonl for recent success within 30 min; if stale/failed, asks to record DEGRADED/off - never present mock as live.
+- **TTS note:** takes/take_N.mp4 is HUD only; for voice use OBS Window Capture 1920x1080 + Desktop Audio or Game Bar Win+G / Win+Alt+R focused window only. Documented in runbook.
+- **Quotable:** " LOCAL is a cosine. AI COACH is a cloud call. The badge tells you which.\n
