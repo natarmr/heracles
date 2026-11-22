@@ -167,11 +167,12 @@
   <text x="54" y="528" class="mono" font-size="7" fill="#64748B">ceil(chars/4) estimate — not tokenizer</text>
 
   <rect x="420" y="446" width="360" height="92" rx="10" fill="#1E293B" stroke="#334155"/>
-  <text x="438" y="466" class="label" font-size="10" font-weight="700" fill="#38BDF8" letter-spacing="0.06em">MEASURED — LIVE KIMI</text>
-  <text x="438" y="484" class="mono" font-size="8" fill="#7DD3FC">TTFT 4372 ms &amp; 8876 ms (2 successes)</text>
-  <text x="438" y="498" class="mono" font-size="8" fill="#F1F5F9">total 4375 / 8885 ms · tok/s 2.7 / 1.0</text>
-  <text x="438" y="512" class="mono" font-size="8" fill="#FCA5A5">14 failed · 429 RateLimit + timeout</text>
-  <text x="438" y="528" class="mono" font-size="7" fill="#64748B">model: moonshotai-kimi-k3.1-pro-trial</text>
+  <text x="438" y="464" class="label" font-size="10" font-weight="700" fill="#38BDF8" letter-spacing="0.06em">MEASURED — LIVE KIMI</text>
+  <text x="438" y="478" class="mono" font-size="7.5" fill="#7DD3FC">TTFT 4372 &amp; 8876 ms (2/16) + probe 4426 ms</text>
+  <text x="438" y="490" class="mono" font-size="7.5" fill="#F1F5F9">total 4375 / 8885 / 4470 ms · tok/s 2.7 / 1.0 / 2.5</text>
+  <text x="438" y="502" class="mono" font-size="7" fill="#FCA5A5">14 failed · 429 RateLimit + timeout (probe 2026-11-22T23:10Z)</text>
+  <text x="438" y="516" class="mono" font-size="6.5" fill="#64748B">model: moonshotai-kimi-k3.1-pro-trial · still 30–60× mock</text>
+  <text x="438" y="528" class="mono" font-size="6.5" fill="#64748B">probe: same contract, max_tokens 128 low</text>
 
   <rect x="804" y="446" width="316" height="92" rx="10" fill="#1E293B" stroke="#F59E0B" stroke-opacity="0.5"/>
   <text x="822" y="466" class="label" font-size="10" font-weight="700" fill="#F59E0B" letter-spacing="0.06em">BUDGET &amp; CLOCKS</text>
