@@ -505,3 +505,7 @@ Works at 480p (scale 0.66) and 1080p (1.5) via THEME.scale.
   
  * * B r a n c h . * *   W o r k e d   o n   a g e n t / b l o g   - >   a g e n t / t e s t s   d u e   t o   c h e c k o u t   d r i f t ;   c o m m i t s   ` f e a t :   a d d   m o c k   f e e d   f o r   H u d S t a t e `   ( c o n t r a c t   r e a d y )   a n d   ` f e a t :   w i r e   m a i n   l o o p . . . ` .   P i   p o r t a b l e   ( s t d l i b + c v 2   o n l y   i n   r u n n e r ) .  
  
+## 2026-11-22T17:15:00+05:30 — Milestone 6.2: per-rep timing budget
+
+Created docs/TIMING.md from real numbers. Window 1 (2026-11-22T15:57+05:30) live Kimi 2/16 TTFT 4371.9/8875.9 ms, total 4374.7/8884.5, 13x429+1 timeout; Window 2 user-reported ~4.4s+1 timeout+4x429 (n=6); Window 3 this session 2026-11-22T16:32+05:30 IST n=20+6 --pause 5 -> 0/26 all 429 high traffic. Mock n=10 TTFT median 30.50 worst 58.20 p95 53.66 total 88.62 worst 140.23. Pose 32.42ms, HUD 3.4ms avg (SIMULATED, ui_demo --bench), capture 67ms. Rep duration [CHECK] 2-3s until clips => mock 3-5% live 150-300% violates budget. Late-cue policy confirmed: drop stale (single-slot supersede queued, in-flight cancelled before delivery superseded_or_shutdown_before_delivery), never queue. No code change in 6.2. Tests 73 passed via .tools/python/python.exe -m pytest -q on agent/review.
+
