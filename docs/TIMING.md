@@ -79,3 +79,5 @@ Live reasoning sweep: endpoint exposes model choice only (`moonshotai-kimi-k3.1-
 Cue cap: `repcoach/coach.py:clip_cue()` hard 10-word truncate; empty → `error=empty_cue`, over-long/non-English → truncated, never crash. Verified via `tests/test_cli.py` + manual llm_call cues (≤10 words).
 
 *Written 2026-11-22 Asia/Calcutta. Second window attempted 2026-11-22T16:32+05:30 IST — all 429s — so live median unchanged; Kimi-only per track, mock numbers marked MOCK, simulated delays marked SIMULATED.*
+
+> Note: `scripts/preflight.py` reports `models.list` ~500–800 ms (e.g. 828 ms, 5078 ms seen once) — this is the **management API `GET /v1/models`** (3 models), **not inference TTFT/total**. Inference latency is only the `ttft_ms`/`total_ms` in this doc and `site/data/latency.json`.
