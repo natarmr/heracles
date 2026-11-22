@@ -8,6 +8,11 @@ Server: `Heracles/server.py` FastAPI, bind `127.0.0.1` only. Auth via env var `R
 All chat phrases map to localhost via `system.run` curl:
 
 - "start a squat set, strict form" -> `POST http://127.0.0.1:8000/start {"exercise":"squat","strictness":"strict","source":"mock"}`
+- "start a bicep curl set" / "start curls" -> `POST /start {"exercise":"bicep-curl","strictness":"normal"}`
+- "start a push-up set" / "start pushups" -> `POST /start {"exercise":"push-up","strictness":"normal"}`
+- "start an overhead press set" / "start shoulder press" -> `POST /start {"exercise":"overhead-press","strictness":"normal"}`
+- "start a plank" / "time my plank" -> `POST /start {"exercise":"plank","strictness":"normal"}`
+- "list exercises" -> `GET /exercises`; report VALIDATED versus EXPERIMENTAL explicitly
 - "go easy on me" -> `POST /start {"strictness":"easy"}`
 - "stop" -> `POST /stop`
 - "how did that go?" -> `GET /summary` (returns plain-text `recap` with MOCK label)

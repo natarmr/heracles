@@ -1,0 +1,13 @@
+{
+  "clip": "synthetic-push-up",
+  "exercise": "push-up",
+  "source_note": "Synthetic — side view, level floor required. Replace with real clip when provided. Elbow 160/90 hypotheses.",
+  "camera_view": "side, level floor",
+  "expected_rep_count": 3,
+  "status": "EXPERIMENTAL",
+  "reps": [
+    {"index": 1, "start_s": 0, "end_s": 2, "quality": "good", "faults": []},
+    {"index": 2, "start_s": 3, "end_s": 5, "quality": "good", "faults": []},
+    {"index": 3, "start_s": 6, "end_s": 8, "quality": "good", "faults": []}
+  ]
+}

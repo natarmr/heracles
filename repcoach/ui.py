@@ -186,6 +186,10 @@ class HUD:
                     "t": t,
                     "last_rep": last_rep,
                     "frame_idx": getattr(hud_state, "frame_idx", 0),
+                    "exercise": getattr(sess, "exercise", "squat") if sess else "squat",
+                    "exercise_status": getattr(hud_state, "exercise_status", None),
+                    "hold_s": getattr(hud_state, "hold_s", None),
+                    "hold_state": getattr(hud_state, "hold_state", None),
                     "degraded": deg,
                     "alerts": list(alerts) if isinstance(alerts, (list, tuple)) else [],
                 }
@@ -211,6 +215,8 @@ class HUD:
             "t": 0.0,
             "last_rep": None,
             "frame_idx": 0,
+            "exercise": "squat",
+            "exercise_status": "VALIDATED",
             "degraded": is_degraded,
             "alerts": [],
         }
@@ -275,8 +281,12 @@ class HUD:
         else:
             self._draw_no_person(frame, sc)
 
-        # --- rep counter + form ring (big in demo for 2-3m viewing) ---
-        self._draw_rep_counter(frame, rep_count, form_score, s["phase"], sc, now, demo=is_demo)
+        # --- exercise identity + rep counter / plank hold ---
+        self._draw_exercise_badge(frame, s, sc)
+        if s.get("exercise") == "plank":
+            self._draw_plank_hold(frame, s, sc, now, demo=is_demo)
+        else:
+            self._draw_rep_counter(frame, rep_count, form_score, s["phase"], sc, now, demo=is_demo)
 
         # --- local fault alerts (immediate, no LLM) ---
         alerts = s.get("alerts") or []
@@ -489,6 +499,23 @@ class HUD:
         fsl = 0.24 * sc
         (twl, _), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, fsl, 1)
         cv2.putText(frame, label, (x0 + (bar_w - twl)//2, y0 - int(4*sc)), cv2.FONT_HERSHEY_SIMPLEX, fsl, THEME.text_dim, 1, cv2.LINE_AA)
+
+    def _draw_exercise_badge(self, frame, s: dict, sc: float):
+        import cv2
+        label = str(s.get("exercise", "squat")).replace("-", " ").upper()
+        if s.get("exercise_status") == "EXPERIMENTAL":
+            label += " · EXPERIMENTAL"
+        cv2.putText(frame, label, (int(164 * sc), int(30 * sc)), cv2.FONT_HERSHEY_SIMPLEX,
+                    0.38 * sc, THEME.warning if "EXPERIMENTAL" in label else THEME.text_secondary, 1, cv2.LINE_AA)
+
+    def _draw_plank_hold(self, frame, s: dict, sc: float, now: float, demo: bool = False):
+        import cv2
+        hold = s.get("hold_s")
+        state = (s.get("hold_state") or "paused").upper()
+        txt = f"{hold:.1f}s" if isinstance(hold, (int,float)) else "--"
+        col = THEME.accent if state == "HOLDING" else THEME.warning
+        x0, y0 = int(14*sc), int(18*sc)
+        cv2.putText(frame, f"HOLD {txt} {state}", (x0, y0), cv2.FONT_HERSHEY_SIMPLEX, 0.42*sc, col, 1, cv2.LINE_AA)
 
     def _draw_rep_counter(self, frame, rep_count: int, form_score, phase: str, sc: float, now: float, demo: bool = False):
         import cv2

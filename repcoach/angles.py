@@ -28,6 +28,10 @@ from typing import Any, Sequence
 LANDMARK_INDEX = {
     "left_shoulder": 11,
     "right_shoulder": 12,
+    "left_elbow": 13,
+    "right_elbow": 14,
+    "left_wrist": 15,
+    "right_wrist": 16,
     "left_hip": 23,
     "right_hip": 24,
     "left_knee": 25,
@@ -102,6 +106,21 @@ def joint_angles(landmarks: Sequence[Any]) -> dict[str, float]:
         angles[f"{side}_hip"] = angle_degrees(shoulder, hip, knee)
     angles["knee"] = (angles["left_knee"] + angles["right_knee"]) / 2
     angles["hip"] = (angles["left_hip"] + angles["right_hip"]) / 2
+    for side in ("left", "right"):
+        shoulder = landmarks[idx[f"{side}_shoulder"]]
+        elbow = landmarks[idx[f"{side}_elbow"]]
+        wrist = landmarks[idx[f"{side}_wrist"]]
+        hip = landmarks[idx[f"{side}_hip"]]
+        ankle = landmarks[idx[f"{side}_ankle"]]
+        angles[f"{side}_elbow"] = angle_degrees(shoulder, elbow, wrist)
+        angles[f"{side}_body_line"] = angle_degrees(shoulder, hip, ankle)
+    angles["elbow"] = (angles["left_elbow"] + angles["right_elbow"]) / 2
+    angles["body_line"] = (angles["left_body_line"] + angles["right_body_line"]) / 2
+    angles["shoulder_x"] = sum(_as_point(landmarks[idx[f"{side}_shoulder"]])[0] for side in ("left", "right")) / 2
+    angles["hip_x"] = sum(_as_point(landmarks[idx[f"{side}_hip"]])[0] for side in ("left", "right")) / 2
+    angles["shoulder_y"] = sum(_as_point(landmarks[idx[f"{side}_shoulder"]])[1] for side in ("left", "right")) / 2
+    angles["hip_y"] = sum(_as_point(landmarks[idx[f"{side}_hip"]])[1] for side in ("left", "right")) / 2
+    angles["elbow_x"] = sum(_as_point(landmarks[idx[f"{side}_elbow"]])[0] for side in ("left", "right")) / 2
     tl = _torso_lean_deg(landmarks)
     if tl is not None:
         angles["torso_lean_deg"] = tl

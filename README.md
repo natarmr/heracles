@@ -204,7 +204,7 @@ A redaction pass removes keys and value patterns that look like secrets before a
 - **Real-person accuracy is still open.** Counting is exercised on synthetic angles; real clip accuracy, webcam robustness and audible TTS need a person in frame and ears in the room.
 - **Thresholds single-clip tuned.** Lean 38°/4-frame/bottom-gated/18-hold and depth 45° were tuned on one side-view clip (`videos/video1.mp4` 681f, 3 vs 4 labeled); not validated across lifters or camera angles.
 - **AI coach intermittently available.** Kimi `moonshotai-kimi-k3.1-pro-trial` was available only 2/16 + probe 1/1 on 2026-11-22 (13×429 + timeouts, `x-should-retry:false`, no `Retry-After`); local `FORWARD LEAN`/`SHALLOW` alerts are the reliable real-time layer (0-frame, 38° test).
-- **One exercise.** Squats only for now; the rep definition is pluggable but other exercises are stretch.
+- **Exercise support is evidence-scoped.** Squat is VALIDATED only for the supplied video1 scope (three completed reps, zero alerts; thresholds generalization remains open). Additional experimental exercises are listed explicitly by `GET /exercises` or `python main.py --list-exercises`; a synthetic test is not real-clip validation.
 
 ## Credits
 

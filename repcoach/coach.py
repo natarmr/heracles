@@ -11,6 +11,7 @@ import json
 from dataclasses import asdict, dataclass
 
 from .config import Settings
+from .exercises import select_exercise
 
 LEAN_THRESHOLD_DEG = 38.0
 DEPTH_THRESHOLD_DEG = 45.0
@@ -80,14 +81,16 @@ class FeaturePack:
 class Coach:
     """Builds prompts and enforces the spoken-cue contract."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, exercise: str = "squat") -> None:
         self.settings = settings
+        self.exercise = select_exercise(exercise)
 
-    def build_prompt(self, features: FeaturePack) -> str:
-        """Compact JSON stats only — deterministic, keeps legacy keys for tests."""
+    def build_prompt(self, features: FeaturePack, exercise: str | None = None) -> str:
+        """Compact JSON stats plus bounded, deterministic exercise-specific hints."""
+        definition = select_exercise(exercise or self.exercise.name)
         payload = {
-            "ex": "squat",
-            "exercise": "squat",
+            "ex": definition.name,
+            "exercise": definition.name,
             "rep": features.rep_index,
             "rep_index": features.rep_index,
             "depth": round(features.depth_deg, 1),
@@ -101,6 +104,8 @@ class Coach:
             "hip": round(features.angles.get("hip", 0), 1),
             "angles": {k: round(v, 1) for k, v in features.angles.items()},
         }
+        if definition.name != "squat":
+            payload["cue_hints"] = list(definition.cue_wording_hints)
         return json.dumps(payload, separators=(",", ":"), sort_keys=True)
 
     def clip_cue(self, text: str, max_words: int | None = None) -> str:
