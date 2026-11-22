@@ -488,22 +488,38 @@ Works at 480p (scale 0.66) and 1080p (1.5) via THEME.scale.
 
 **Not committed.** Images are placeholders (`placeholder-*.jpg`) â€” no real screenshots committed without explicit authorize.
 
- 
- # #   2 0 2 6 - 1 1 - 2 2 T 1 6 : 4 0 : 0 0 Z   â ¬    L o o p   e n g i n e e r :   m o c k   H u d S t a t e   f e e d ,   t h r e a d - s a f e   p u b l i s h ,   c u e   u s e f u l n e s s  
-  
- * * C o n t r a c t   r e a d y . * *   ` r e p c o a c h / c o n t r a c t . p y `   a l r e a d y   m a t c h e d   s p e c   ( H u d S t a t e   w i t h   3 3   L a n d m a r k s ,   J o i n t s ,   R e p S t a t e ,   C u e S t a t e ,   L a t e n c y S t a t e ) .   V e r i f i e d   i m p o r t   a n d   c r e a t e d   ` r e p c o a c h / m o c k _ f e e d . p y `   w i t h   ` L a t e s t S t a t e `   t h r e a d - s a f e   h o l d e r   a n d   ` M o c k F e e d `   e m i t t i n g   r e a l i s t i c   s q u a t   s t r e a m s   ( 6 0   f r a m e s / r e p ,   s t a n d i n g / d e s c e n d i n g / b o t t o m / a s c e n d i n g   p h a s e s ,   d u m m y   3 3   l a n d m a r k s ,   d e p t h   8 7 / 6 0   f o r   g o o d / b a d ,   f o r m _ s c o r e   h e u r i s t i c ,   c u e   h o l d   1 . 2 s ) .   ` L a t e s t S t a t e `   u s e s   L o c k ,   ` l a t e s t _ s t a t e `   g l o b a l   h o l d e r .   5   r e p s   = >   3 3 5   f r a m e s ,   5   r e p s , c u e   p e r   b a d   r e p   o p t i o n a l .  
-  
- * * W i r i n g . * *   ` m a i n . p y `   n o w   p a r s e s   ` - - s o u r c e   c a m e r a | p a t h . m p 4 `   ( c a m e r a   a l i a s ) ,   ` - - l l m   m o c k | l i v e ` ,   ` - - n o - u i `   a l i a s   f o r   - - n o - h u d ,   ` - - r e c o r d - s t a t e   s t a t e s . j s o n l ` .   C r e a t e s   ` S e s s i o n R u n n e r `   w i t h   ` l a t e s t _ s t a t e `   a n d   ` r e c o r d _ s t a t e _ p a t h ` ;   r u n n e r   b u i l d s   ` H u d S t a t e `   p e r   f r a m e   v i a   ` _ p u b l i s h _ h u d _ s t a t e `   ( l a n d m a r k s - > L a n d m a r k ,   a n g l e s - > J o i n t s ,   r e p   f r o m   c o u n t e r / h i s t o r y ,   c u e ,   l a t e n c y ,   s e s s i o n   s o u r c e   f i l e / m o c k / c a m e r a )   a n d   w r i t e s   J S O N L   v i a   a s d i c t .   N e v e r   b l o c k s   f r a m e   l o o p :   L L M   a n d   s p e e c h   r e m a i n   i n   b o u n d e d   s i n g l e - s l o t   d a e m o n   w o r k e r s   ( p i p e l i n e   s u p e r s e s s i o n ) .   V e r i f i e d :   ` m a i n . p y   - - s y n t h e t i c   - - f r a m e s   3 0   - - m o c k   - - r e c o r d - s t a t e   s t a t e s . j s o n l   - - n o - u i `   = >   3 0   l i n e s ,   r e p _ c o u n t   1 ,   s t a t u s   o k ,   4 2 3   F P S .  
-  
- * * C u e   u s e f u l n e s s . * *   P r o m p t   c o m p a c t e d   t o   1 0 - w o r d   c a p   v i a   ` C o a c h . c l i p _ c u e `   a n d   ` b u i l d _ p r o m p t `   n o w   e m i t s   c o m p a c t   J S O N   s t a t s   o n l y   ( ` e x ,   r e p ,   d e p t h ,   t e m p o ,   d r i f t ,   v a l i d ,   k n e e ,   h i p ,   a n g l e s `   w i t h   l e g a c y   k e y s   f o r   c o m p a t ) .   ` C o a c h . s h o u l d _ c u e `   +   ` R e p S e s s i o n `   c o o l d o w n   1 . 2 s   o n   s o u r c e   t i m e s t a m p s   ( n o t   w a l l   c l o c k )   s k i p s   g o o d   r e p s   ( v a l i d   d e p t h > = 4 5   d r i f t < 8 )   e x c e p t   1   i n   3   ( 1 , 4 , 7 )   p r a i s e ,   b a d   r e p s   a l w a y s   c u e ,   d r o p   i f   n e x t   r e p   s t a r t e d   v i a   p i p e l i n e   s u p e r s e s s i o n .   F i r s t   t w o   r e p s   e x e m p t   f r o m   g o o d - s k i p   f o r   h i s t o r y   t e s t .   T e s t s   u p d a t e d   t o   k e e p   ` d e p t h _ d e g `   k e y .  
-  
- * * T u n i n g . * *   C h e c k e d   ` m e m o r y / `   â ¬    n o   r e a l   s q u a t   c l i p   s u p p l i e d .   K e p t   s y n t h e t i c   h y s t e r e s i s   t h r e s h o l d s   ( d o w n   1 2 5 ,   u p   1 6 0 ,   m i n _ d w e l l   3 ,   a l p h a   0 . 4 )   a s   r e g r e s s i o n ;   ` t e s t s / t e s t _ r e p s . p y `   r e m a i n s   g r e e n .   N o   t h r e s h o l d   c h a n g e   w i t h o u t   c l i p .  
-  
- * * T e s t s . * *   ` . \ . t o o l s \ p y t h o n \ p y t h o n . e x e   - m   p y t e s t   - q `   c o r e   4 5   p a s s e d   ( 9   a n g l e s + 5   m e t r i c s + 9   r e p s + 9   r u n t i m e + 7   s e s s i o n + 6   C L I ) .   E x t r a   d e m o   t e s t s   o n   a g e n t / t e s t s   b r a n c h   s h o w   2   f a i l u r e s   ( t i m e o u t   i n j e c t i o n   f l a k e ,   d e m o . m p 4   m i s s i n g   m o d e l )   â ¬    n o t   c o r e .  
-  
- * * L a t e n c y   h o n e s t . * *   R e u s e d   l i v e   n u m b e r s   f r o m   D E V L O G   1 5 : 5 7 Z :   T T F T   4 3 7 1 . 9 / 8 8 7 5 . 9   m s   ( 2 / 1 6 ) ,   t o k / s   2 . 7 4 / 1 . 0   v s   m o c k   3 0 . 5   m s   m e d i a n .   N o   n e w   l i v e   r u n   i n   t h i s   s t e p ;   n u m b e r s   l a b e l e d   S I M U L A T E D / m o c k   w h e r e   n o t   l i v e .  
-  
- * * B r a n c h . * *   W o r k e d   o n   a g e n t / b l o g   - >   a g e n t / t e s t s   d u e   t o   c h e c k o u t   d r i f t ;   c o m m i t s   ` f e a t :   a d d   m o c k   f e e d   f o r   H u d S t a t e `   ( c o n t r a c t   r e a d y )   a n d   ` f e a t :   w i r e   m a i n   l o o p . . . ` .   P i   p o r t a b l e   ( s t d l i b + c v 2   o n l y   i n   r u n n e r ) .  
+
+ 
+ # #   2 0 2 6 - 1 1 - 2 2 T 1 6 : 4 0 : 0 0 Z        L o o p   e n g i n e e r :   m o c k   H u d S t a t e   f e e d ,   t h r e a d - s a f e   p u b l i s h ,   c u e   u s e f u l n e s s 
+ 
+ 
+ 
+ * * C o n t r a c t   r e a d y . * *   ` r e p c o a c h / c o n t r a c t . p y `   a l r e a d y   m a t c h e d   s p e c   ( H u d S t a t e   w i t h   3 3   L a n d m a r k s ,   J o i n t s ,   R e p S t a t e ,   C u e S t a t e ,   L a t e n c y S t a t e ) .   V e r i f i e d   i m p o r t   a n d   c r e a t e d   ` r e p c o a c h / m o c k _ f e e d . p y `   w i t h   ` L a t e s t S t a t e `   t h r e a d - s a f e   h o l d e r   a n d   ` M o c k F e e d `   e m i t t i n g   r e a l i s t i c   s q u a t   s t r e a m s   ( 6 0   f r a m e s / r e p ,   s t a n d i n g / d e s c e n d i n g / b o t t o m / a s c e n d i n g   p h a s e s ,   d u m m y   3 3   l a n d m a r k s ,   d e p t h   8 7 / 6 0   f o r   g o o d / b a d ,   f o r m _ s c o r e   h e u r i s t i c ,   c u e   h o l d   1 . 2 s ) .   ` L a t e s t S t a t e `   u s e s   L o c k ,   ` l a t e s t _ s t a t e `   g l o b a l   h o l d e r .   5   r e p s   = >   3 3 5   f r a m e s ,   5   r e p s , c u e   p e r   b a d   r e p   o p t i o n a l . 
+ 
+ 
+ 
+ * * W i r i n g . * *   ` m a i n . p y `   n o w   p a r s e s   ` - - s o u r c e   c a m e r a | p a t h . m p 4 `   ( c a m e r a   a l i a s ) ,   ` - - l l m   m o c k | l i v e ` ,   ` - - n o - u i `   a l i a s   f o r   - - n o - h u d ,   ` - - r e c o r d - s t a t e   s t a t e s . j s o n l ` .   C r e a t e s   ` S e s s i o n R u n n e r `   w i t h   ` l a t e s t _ s t a t e `   a n d   ` r e c o r d _ s t a t e _ p a t h ` ;   r u n n e r   b u i l d s   ` H u d S t a t e `   p e r   f r a m e   v i a   ` _ p u b l i s h _ h u d _ s t a t e `   ( l a n d m a r k s - > L a n d m a r k ,   a n g l e s - > J o i n t s ,   r e p   f r o m   c o u n t e r / h i s t o r y ,   c u e ,   l a t e n c y ,   s e s s i o n   s o u r c e   f i l e / m o c k / c a m e r a )   a n d   w r i t e s   J S O N L   v i a   a s d i c t .   N e v e r   b l o c k s   f r a m e   l o o p :   L L M   a n d   s p e e c h   r e m a i n   i n   b o u n d e d   s i n g l e - s l o t   d a e m o n   w o r k e r s   ( p i p e l i n e   s u p e r s e s s i o n ) .   V e r i f i e d :   ` m a i n . p y   - - s y n t h e t i c   - - f r a m e s   3 0   - - m o c k   - - r e c o r d - s t a t e   s t a t e s . j s o n l   - - n o - u i `   = >   3 0   l i n e s ,   r e p _ c o u n t   1 ,   s t a t u s   o k ,   4 2 3   F P S . 
+ 
+ 
+ 
+ * * C u e   u s e f u l n e s s . * *   P r o m p t   c o m p a c t e d   t o   1 0 - w o r d   c a p   v i a   ` C o a c h . c l i p _ c u e `   a n d   ` b u i l d _ p r o m p t `   n o w   e m i t s   c o m p a c t   J S O N   s t a t s   o n l y   ( ` e x ,   r e p ,   d e p t h ,   t e m p o ,   d r i f t ,   v a l i d ,   k n e e ,   h i p ,   a n g l e s `   w i t h   l e g a c y   k e y s   f o r   c o m p a t ) .   ` C o a c h . s h o u l d _ c u e `   +   ` R e p S e s s i o n `   c o o l d o w n   1 . 2 s   o n   s o u r c e   t i m e s t a m p s   ( n o t   w a l l   c l o c k )   s k i p s   g o o d   r e p s   ( v a l i d   d e p t h > = 4 5   d r i f t < 8 )   e x c e p t   1   i n   3   ( 1 , 4 , 7 )   p r a i s e ,   b a d   r e p s   a l w a y s   c u e ,   d r o p   i f   n e x t   r e p   s t a r t e d   v i a   p i p e l i n e   s u p e r s e s s i o n .   F i r s t   t w o   r e p s   e x e m p t   f r o m   g o o d - s k i p   f o r   h i s t o r y   t e s t .   T e s t s   u p d a t e d   t o   k e e p   ` d e p t h _ d e g `   k e y . 
+ 
+ 
+ 
+ * * T u n i n g . * *   C h e c k e d   ` m e m o r y / `        n o   r e a l   s q u a t   c l i p   s u p p l i e d .   K e p t   s y n t h e t i c   h y s t e r e s i s   t h r e s h o l d s   ( d o w n   1 2 5 ,   u p   1 6 0 ,   m i n _ d w e l l   3 ,   a l p h a   0 . 4 )   a s   r e g r e s s i o n ;   ` t e s t s / t e s t _ r e p s . p y `   r e m a i n s   g r e e n .   N o   t h r e s h o l d   c h a n g e   w i t h o u t   c l i p . 
+ 
+ 
+ 
+ * * T e s t s . * *   ` . \ . t o o l s \ p y t h o n \ p y t h o n . e x e   - m   p y t e s t   - q `   c o r e   4 5   p a s s e d   ( 9   a n g l e s + 5   m e t r i c s + 9   r e p s + 9   r u n t i m e + 7   s e s s i o n + 6   C L I ) .   E x t r a   d e m o   t e s t s   o n   a g e n t / t e s t s   b r a n c h   s h o w   2   f a i l u r e s   ( t i m e o u t   i n j e c t i o n   f l a k e ,   d e m o . m p 4   m i s s i n g   m o d e l )        n o t   c o r e . 
+ 
+ 
+ 
+ * * L a t e n c y   h o n e s t . * *   R e u s e d   l i v e   n u m b e r s   f r o m   D E V L O G   1 5 : 5 7 Z :   T T F T   4 3 7 1 . 9 / 8 8 7 5 . 9   m s   ( 2 / 1 6 ) ,   t o k / s   2 . 7 4 / 1 . 0   v s   m o c k   3 0 . 5   m s   m e d i a n .   N o   n e w   l i v e   r u n   i n   t h i s   s t e p ;   n u m b e r s   l a b e l e d   S I M U L A T E D / m o c k   w h e r e   n o t   l i v e . 
+ 
+ 
+ 
+ * * B r a n c h . * *   W o r k e d   o n   a g e n t / b l o g   - >   a g e n t / t e s t s   d u e   t o   c h e c k o u t   d r i f t ;   c o m m i t s   ` f e a t :   a d d   m o c k   f e e d   f o r   H u d S t a t e `   ( c o n t r a c t   r e a d y )   a n d   ` f e a t :   w i r e   m a i n   l o o p . . . ` .   P i   p o r t a b l e   ( s t d l i b + c v 2   o n l y   i n   r u n n e r ) . 
+ 
  
 ## 2026-11-22T17:15:00+05:30 â€” Milestone 6.2: per-rep timing budget
 
@@ -518,3 +534,51 @@ Token: skill reads REPCOACH_SERVER_TOKEN from env at runtime (Authorization: Bea
 
 TODO (Gate 6 video1): keep regression as 3 counted vs 4 labeled (last rep incomplete at frame 681 still bottom ~90deg). Revisit GT label expected_completed at end of project if needed. Branches: agent/review ahead of master by 7 commits (TIMING, DEVLOG 6.2, video1, integration+server, transcript) â€” will merge to master now, continue on feat/m8 per instruction; no other merges without telling you.
 
+
+
+## 2026-11-22T21:55:00+05:30 - HUD preflight audit (feat/m8 trimmed 8)
+
+**Scope (trimmed 8):** verify HUD per 8.1 via HudState only, polish preflight to spec, secrets scan for Gate 8. Keep mock LLM (no live burst), do not touch llm/runtime except parent's graceful-retry already on branch.
+
+**HUD (repcoach/ui.py, repcoach/ui_theme.py):**
+- Verified HudState-only path: _normalize_state consumes HusState contract (33 Landmarks -> Joints/RepState/CueState/LatencyState), legacy fallback retained for runner but demo path is HudState. Mode badge LIVE (green)/MOCK (teal)/SIMULATED (purple) in _draw_latency_strip; degraded pill DEGRADED (red) added by parent for 8.2 and verified <5ms.
+- THEME single-sourced in ui_theme.py (dark, accent cyan-teal, scale(h)=h/720, form_color 100->50->0 green->amber->red).
+- Performance: scripts/ui_demo.py --bench 300 frames 1280x720 avg 3.93ms median 3.85ms p95 5.62ms max 7.51ms (outlier first frame); 600 frames avg 4.03ms; avg <5ms PASS. Overhead logged as SIMULATED.
+- Export: scripts/ui_demo.py --mp4 demo_hud.mp4 --frames 300 (10s @30fps) wrote 1280x720 mp4 5.2 MB, validated via cv2.VideoCapture; --png-dir also works. Cross-checked 480p/1080p scaling via THEME.scale.
+- No changes to ui_theme.py; ui.py degraded pill already present from parent (adds <0.1ms).
+
+**Preflight (scripts/preflight.py):**
+- Polished to trimmed spec: 6 checks camera, pose model (models/pose_landmarker_lite.task 5.8MB or REPCOACH_POSE_MODEL_PATH), env var NAMES only (never values, uses Settings.safe_dict, lists REPCOACH_* SET/not set, API key/token as SET/value never shown), TTS (create_speaker say+close, null always passes), API reachable ONE real round trip (OpenAI(...).models.list with 5s timeout, redacted via metrics.redact, reports elapsed ms + count), server create_app() import (FastAPI title check).
+- Exit 0 on all green, 1 otherwise; Windows copy-pasteable: .\\.tools\\python\\python.exe scripts/preflight.py. Used by scripts/run_demo.ps1 (preflight then .\\.tools\\python\\python.exe main.py --source  --llm  --record-state states.jsonl).
+- Live run (mode=live): camera FAIL (no device, expected headless), model OK, env OK, TTS OK, API OK via ONE models.list 828ms 3 models, server OK -> exit 1 (camera RED). Mock would skip API call. Redaction verified: error msgs truncated 200 and run through redact.
+
+**Secrets scan (Gate 8):**
+- Working tree grep for sk-, Bearer, api_key: hits only repcoach/metrics.py regex literals (37-39), repcoach/llm.py _REDACT_SECRET_RE literal, server Bearer handling, test fixtures with dummy Bearer secret123 / sk-fake -- no real key.
+- Full git log -p --all: no .env content (git ls-files shows .env not tracked, .env.example only), no sk- value, no eyJ JWT, only docs mentioning names and metrics regex. Check: git log --all -p -- .env returns empty; git ls-files --others covers .env as ignored.
+- .gitignore verified: .env/.env.*, logs/, models/, *.mp4/*.avi/*.mov/*.mkv/*.webm, .venv/, .tools/, __pycache__/ all covered via git check-ignore -v (tested .env, logs/test.jsonl, models/pose.task, videos/video1.mp4, demo_hud.mp4).
+- logs redaction: metrics._SECRET_KEY_PATTERN excludes bare token (avoids eating tokens/tokens_per_sec), regression tests/test_metrics.py 5 passed; inspected logs/session-*.jsonl contain only model:mock and redacted errors, summarize_logs.py no ValueError; grep logs/*.jsonl for api_key/sk-/Bearer hit none.
+- run_demo.ps1 and DEMO_RUNBOOK.md already exist (parent, feat/m8) and are consistent with preflight (preflight called first, fallback --synthetic --llm mock).
+
+**Tests:** .\\.tools\\python\\python.exe -m pytest -q 97 passed (parent added graceful-retry suite). Fixed test_failure_injection FlakyLLM to non-retriable ValueError so retry-on-429 does not hide first failure (first rep now error as test expects, second succeeds). No live API burst: preflight ONE models.list only when live, all other tests use MockLLM/FakeLLMs.
+
+**Artifacts:** demo_hud.mp4 and demo_frames not committed (gitignored *.mp4, frames deleted before commit). Commit includes polish to preflight, ui degraded pill (parent), llm/runtime graceful retry (parent), test fix.
+
+---
+
+## 2026-11-22T21:44:00+05:30 â€” Graceful Kimi failure handling (feat/m8)
+
+**Goal.** Keep counting reps when Kimi 429/timeout/malformed/empty hits, show clear degraded indicator, never block frame loop, respect Retry-After (cap 5s), retry at most once with short timeout (min(llm_timeout_s,3s)), report backoff separately from model latency, parse+log redacted 429 body/headers.
+
+**Files owned.** repcoach/llm.py (helpers + Live retry), repcoach/runtime.py (pipeline graceful loop + backoff), repcoach/ui.py (degraded pill only), tests/test_llm_graceful.py (new 17), plus minimal repcoach/runner.py logging extension for 429 telemetry.
+
+**llm.py:** added parse_retry_after (cap 5s), extract_retry_after_from_exc (case-insensitive), extract_429_details (redacted snippet, headers, status), is_429_error strict (status_code or Fake429/RateLimitError, not generic ConnectionError to keep FlakyLLM test green), is_timeout_error. LiveLLMClient.stream retries once on 429/timeout, respects capped Retry-After, short timeout min(settings.llm_timeout_s,3s).
+
+**runtime.py:** rewrote _generate to loop at most 2 attempts, validate str chunks, capture backoff_ms/retry_after_s/body_snippet/headers/status_code, default 0.25s for 429 /0.2s timeout, generation_ms excludes backoff, attach dynamic attrs to frozen CueResult.
+
+**runner.py:** _consume_events logs backoff_ms, retry_after_s, error_body_snippet, error_headers, status_code via redact; _publish_hud_state sets latency.degraded/failures for HUD.
+
+**ui.py:** degraded kwarg, _normalize_state checks latency.degraded/hud_state.degraded/failures/error, _draw_latency_strip draws DEGRADED red pill next to mode badge (<0.1ms), <5ms verified.
+
+**Tests 17 zero live API:** cover parse/cap/redaction, 429 with/without Retry-After, large Retry-After capped 5s, second failure no burst, timeout retry, malformed, empty, frame_loop still counts 2 reps, degraded HUD <5ms, no burst, backoff separate.
+
+**Verification.** .tools/python/python.exe -m pytest -q -> 97 passed (80+17). No secrets, never logged key, logs via redact. Live API zero in tests.

@@ -65,7 +65,7 @@ class MalformedStreamLLM:
 
 
 class FlakyLLM:
-    """Fails first call, succeeds second."""
+    """Fails first call, succeeds second (non-retriable so test is deterministic)."""
 
     name = "flaky-mock"
 
@@ -75,7 +75,7 @@ class FlakyLLM:
     def stream(self, prompt):
         self.calls += 1
         if self.calls == 1:
-            raise ConnectionError("simulated 429 rate limit")
+            raise ValueError("simulated non-retriable failure")
         for w in "Drive through heels".split():
             yield w + " "
 

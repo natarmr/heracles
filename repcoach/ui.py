@@ -69,6 +69,7 @@ class HUD:
         fps: float | None = None,
         cue_state: str | None = None,
         mode: str | None = None,
+        degraded: bool | None = None,
     ) -> Any:
         """Draw HUD onto frame.
 
@@ -86,7 +87,7 @@ class HUD:
 
         # Normalize inputs
         state = self._normalize_state(
-            hud_state, rep_count, ttft_ms, latency_ms, tokens_per_sec, cue, fps, cue_state, mode
+            hud_state, rep_count, ttft_ms, latency_ms, tokens_per_sec, cue, fps, cue_state, mode, degraded
         )
         out = self._render_frame(frame, state)
         self._last_render_ms = (time.perf_counter() - t0) * 1000.0
@@ -105,7 +106,7 @@ class HUD:
     # Normalization
     # ------------------------------------------------------------------
 
-    def _normalize_state(self, hud_state, rep_count, ttft_ms, latency_ms, tokens_per_sec, cue, fps, cue_state, mode):
+    def _normalize_state(self, hud_state, rep_count, ttft_ms, latency_ms, tokens_per_sec, cue, fps, cue_state, mode, degraded: bool | None = None):
         """Return dict with canonical fields."""
         if hud_state is not None:
             # HudState dataclass
@@ -136,6 +137,29 @@ class HUD:
                 t = getattr(hud_state, "t", 0.0)
                 last_rep = rep.last if rep and rep.last else None
                 tempo_s = last_rep.tempo_s if last_rep else None
+                # degraded: explicit flag or n_calls vs failures heuristic
+                deg = False
+                try:
+                    # 1) explicit degraded attr on latency or hud_state
+                    if getattr(lat, "degraded", None) is True:
+                        deg = True
+                    elif getattr(hud_state, "degraded", None) is True:
+                        deg = True
+                    else:
+                        # 2) failures count vs n_calls (if present)
+                        failures = getattr(lat, "failures", getattr(lat, "n_failures", None))
+                        if isinstance(failures, int) and failures > 0:
+                            deg = True
+                        elif getattr(lat, "error", None):
+                            deg = True
+                        # fallback: check dynamic degraded on latency
+                        elif getattr(lat, "_degraded", None) is True:
+                            deg = True
+                except Exception:
+                    deg = False
+                # also respect passed degraded kwarg
+                if degraded is True:
+                    deg = True
                 return {
                     "landmarks": landmarks,
                     "knee_angle": knee_angle,
@@ -153,10 +177,12 @@ class HUD:
                     "t": t,
                     "last_rep": last_rep,
                     "frame_idx": getattr(hud_state, "frame_idx", 0),
+                    "degraded": deg,
                 }
             except Exception:
                 pass
         # legacy fallback
+        is_degraded = bool(degraded) if degraded is not None else False
         return {
             "landmarks": [],
             "knee_angle": None,
@@ -174,6 +200,7 @@ class HUD:
             "t": 0.0,
             "last_rep": None,
             "frame_idx": 0,
+            "degraded": is_degraded,
         }
 
     # ------------------------------------------------------------------
@@ -522,6 +549,23 @@ class HUD:
         # text contrast: dark on light badges
         txt_col = (20, 20, 20) if mode != "simulated" else (255, 255, 255)
         cv2.putText(frame, badge_txt, (bx0 + pad, by1 - pad // 2 - 1), cv2.FONT_HERSHEY_SIMPLEX, fs, txt_col, th, cv2.LINE_AA)
+        # degraded pill — small, high-contrast, <5ms (single rect + text)
+        is_degraded = bool(s.get("degraded", False))
+        if is_degraded:
+            d_txt = "DEGRADED"
+            (dtw, dth), _ = cv2.getTextSize(d_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.30 * sc, 1)
+            d_pad = int(4 * sc)
+            dx0 = bx1 + int(6 * sc)
+            dy0 = by0
+            dx1 = dx0 + dtw + d_pad * 2
+            dy1 = by1
+            # cap to not overflow strip
+            if dx1 < w - int(72 * sc):
+                cv2.rectangle(frame, (dx0, dy0), (dx1, dy1), THEME.danger, -1, cv2.LINE_AA)
+                cv2.putText(frame, d_txt, (dx0 + d_pad, dy1 - d_pad // 2 - 1), cv2.FONT_HERSHEY_SIMPLEX, 0.30 * sc, (255, 255, 255), 1, cv2.LINE_AA)
+                # shift metrics start past degraded pill
+                bx1 = dx1
+
 
         # metrics
         x = bx1 + int(14 * sc)

@@ -1,7 +1,16 @@
 #!/usr/bin/env python3
-"""Pre-flight checklist before demo: camera, model, env, TTS, API reachability.
+"""Pre-flight checklist before demo: camera, model, env, TTS, API, server.
 
-Prints GREEN/RED per check and exits 0 only if all green. Never prints secret values.
+Checks (trimmed M8 spec):
+  1. camera 0 opens (cv2.VideoCapture)
+  2. pose model file present (models/pose_landmarker_lite.task or REPCOACH_POSE_MODEL_PATH)
+  3. env var NAMES present (never values) via Settings.safe_dict()
+  4. TTS works (repcoach.speak.create_speaker)
+  5. API reachable with ONE real round trip (OpenAI(...).models.list) when live; mock = no call
+  6. server starts (repcoach.server.create_app import)
+Exits 0 on all green, 1 otherwise. Copy-pasteable on Windows:
+  .\\.tools\\python\\python.exe scripts/preflight.py
+Never prints secret values; errors are redacted and truncated.
 """
 
 from __future__ import annotations
@@ -15,10 +24,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from repcoach.config import Settings
+from repcoach.metrics import redact
 
 GREEN = "[OK]"
 RED = "[FAIL]"
-YELLOW = "[WARN]"
 
 
 def check_camera():
@@ -49,24 +58,40 @@ def check_model(settings: Settings):
 def check_env(settings: Settings):
     lines = []
     ok = True
-    mode = settings.llm_mode
-    lines.append(f"  LLM mode={mode} model={settings.llm_model} base={settings.llm_base_url}")
-    if settings.is_mock_llm:
-        lines.append("  mock mode: no key required")
-    else:
-        has_key = bool(settings.llm_api_key)
-        if has_key:
-            lines.append("  REPCOACH_LLM_API_KEY: set (value not shown)")
-        else:
-            lines.append("  REPCOACH_LLM_API_KEY: MISSING (live mode needs it)")
-            ok = False
-    # Check other keys are names only
+    # Never print values, only NAMES and whether SET/MISSING.
     sd = settings.safe_dict()
+    # Show safe_dict keys (names only) for audit
+    lines.append(f"  safe_dict keys: {', '.join(sorted(sd.keys()))}")
     if "llm_api_key" in sd:
         lines.append("  safe_dict leaks key!")
         ok = False
     else:
-        lines.append("  safe_dict: key not leaked")
+        lines.append("  safe_dict: key not leaked (good)")
+    # Per-var presence (names only, no values)
+    var_names = [
+        "REPCOACH_LLM_MODE",
+        "REPCOACH_LLM_BASE_URL",
+        "REPCOACH_LLM_MODEL",
+        "REPCOACH_LLM_API_KEY",
+        "REPCOACH_SERVER_TOKEN",
+        "REPCOACH_POSE_MODEL_PATH",
+        "REPCOACH_SPEAKER",
+    ]
+    for name in var_names:
+        v = os.environ.get(name, "")
+        status = "SET" if v else "not set"
+        # For API key and token, never show length/value, just SET/MISSING
+        if name in ("REPCOACH_LLM_API_KEY", "REPCOACH_SERVER_TOKEN"):
+            lines.append(f"  {name}: {status} (value never shown)")
+        else:
+            # For non-secrets, still only show name + SET, not value, per spec
+            lines.append(f"  {name}: {status}")
+    # Validate live mode has key
+    if not settings.is_mock_llm and not settings.llm_api_key:
+        lines.append("  live mode requires REPCOACH_LLM_API_KEY")
+        ok = False
+    elif settings.is_mock_llm:
+        lines.append("  mock mode: no API key required")
     return ok, "\n".join(lines)
 
 
@@ -88,21 +113,22 @@ def check_tts(settings: Settings):
 
 def check_api(settings: Settings):
     if settings.is_mock_llm:
-        return True, "mock mode: no network call"
-    # Live: try to list models with short timeout, without printing key
+        return True, "mock mode: no network call (ONE call skipped, live would do models.list)"
+    # Live: exactly ONE real round trip — models.list with short timeout, redacted
     try:
         from openai import OpenAI
 
         client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key or "dummy", timeout=5.0)
         start = time.monotonic()
-        # Use models.list which is cheap; handle 401 gracefully
+        # Use models.list which is cheap; exactly one call per spec
         resp = client.models.list()
         elapsed = (time.monotonic() - start) * 1000
         count = len(resp.data) if hasattr(resp, "data") else 0
-        return True, f"API reachable ({elapsed:.0f}ms, {count} models)"
+        return True, f"API reachable via ONE models.list ({elapsed:.0f}ms, {count} models)"
     except Exception as exc:
-        msg = f"{type(exc).__name__}: {exc}"
-        msg = msg[:200]
+        raw = f"{type(exc).__name__}: {exc}"
+        # Redact any secret shapes and truncate (never leak key)
+        msg = str(redact(raw))[:200]
         if "401" in msg or "Unauthorized" in msg:
             return False, f"API 401 unauthorized (key wrong or expired): {msg}"
         if "429" in msg or "RateLimit" in msg:
@@ -112,9 +138,24 @@ def check_api(settings: Settings):
         return False, f"API unreachable: {msg}"
 
 
+def check_server():
+    """Verify server module imports and create_app() succeeds (no network bind)."""
+    try:
+        from repcoach.server import create_app
+
+        app = create_app()
+        # basic sanity: FastAPI app has title
+        title = getattr(app, "title", "")
+        if title:
+            return True, f"server create_app() OK (title={title})"
+        return True, "server create_app() OK"
+    except Exception as exc:
+        return False, f"server create_app() failed: {type(exc).__name__}: {exc}"
+
+
 def main() -> int:
     settings = Settings.from_env()
-    print("RepCoach preflight - GREEN=all good, RED=fix before demo, YELLOW=degraded\n")
+    print("RepCoach preflight - GREEN=all good, RED=fix before demo\n")
     print(f"Settings (safe): {settings.safe_dict()}\n")
 
     checks = [
@@ -123,6 +164,7 @@ def main() -> int:
         ("Env / keys", lambda: check_env(settings)),
         ("TTS", lambda: check_tts(settings)),
         ("API reachability", lambda: check_api(settings)),
+        ("Server (create_app)", check_server),
     ]
     all_ok = True
     for name, fn in checks:

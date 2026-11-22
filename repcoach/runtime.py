@@ -19,7 +19,16 @@ from dataclasses import dataclass, replace
 from typing import Callable
 
 from .coach import Coach
-from .llm import LLMClient
+from .llm import (
+    LLMClient,
+    MAX_RETRY_AFTER_S,
+    RETRY_TIMEOUT_CAP_S,
+    _redact_snippet,
+    extract_429_details,
+    extract_retry_after_from_exc,
+    is_429_error,
+    is_timeout_error,
+)
 from .metrics import approximate_tokens
 from .session import CueRequest, CueResult
 from .speak import Speaker
@@ -254,24 +263,81 @@ class CoachingPipeline:
         first_s: float | None = None
         chunks: list[str] = []
         error = ""
-        try:
-            for chunk in self.llm.stream(request.prompt):
-                if first_s is None:
-                    first_s = self.clock()
-                chunks.append(chunk)
-        except Exception as exc:
-            error = f"{type(exc).__name__}: {exc}"
+        backoff_ms: float = 0.0
+        retry_after_s: float | None = None
+        body_snippet: str = ""
+        headers: dict = {}
+        status_code: int | None = None
+        # Retry at most once for 429/timeout, respect Retry-After cap 5s, short timeout
+        attempts = 0
+        # short timeout is informational for LiveLLMClient; for generic clients we just retry stream
+        short_timeout = min(float(getattr(self.settings, "llm_timeout_s", 5.0)), RETRY_TIMEOUT_CAP_S)
+        while attempts < 2:
+            try:
+                # On retry, we already slept; now attempt again
+                first_in_attempt: float | None = None
+                for chunk in self.llm.stream(request.prompt):
+                    if not isinstance(chunk, str):
+                        raise ValueError(f"malformed_chunk:{type(chunk).__name__}")
+                    if first_s is None and first_in_attempt is None:
+                        first_in_attempt = self.clock()
+                    chunks.append(chunk)
+                if first_in_attempt is not None and first_s is None:
+                    first_s = first_in_attempt
+                break
+            except BaseException as exc:  # noqa: BLE001
+                is_429 = is_429_error(exc)
+                is_timeout = is_timeout_error(exc)
+                details = extract_429_details(exc) if is_429 else {}
+                if is_429:
+                    status_code = details.get("status_code")
+                    body_snippet = details.get("body_snippet", "")
+                    headers = details.get("headers", {})
+                    retry_after_s = details.get("retry_after_s")
+                # Decide to retry once for 429/timeout only
+                if attempts == 0 and (is_429 or is_timeout):
+                    parsed_retry = extract_retry_after_from_exc(exc)
+                    if parsed_retry is None:
+                        # default small backoff if no header
+                        parsed_retry = 0.2 if is_timeout else 0.25
+                    capped = min(parsed_retry, MAX_RETRY_AFTER_S)
+                    retry_after_s = capped
+                    backoff_ms = capped * 1000.0
+                    # live client internally also respects short timeout; we sleep capped here
+                    # Use time.sleep (real) not clock, so it does not skew monotonic measurements beyond backoff tracking
+                    time.sleep(capped)
+                    attempts += 1
+                    # do not treat first attempt error as final; continue loop
+                    continue
+                # Non-retriable or second failure
+                error = f"{type(exc).__name__}: {exc}"
+                if is_429 and not body_snippet:
+                    # ensure snippet captured even if details missed
+                    try:
+                        body_snippet = _redact_snippet(str(exc))[:200]
+                    except Exception:
+                        body_snippet = ""
+                if is_429 and not headers and retry_after_s is None:
+                    headers = {}
+                break
         ended_s = self.clock()
         cue = self.coach.clip_cue("".join(chunks))
-        generation_s = max(0.0, ended_s - started_s)
-        ttft_s = max(0.0, first_s - started_s) if first_s is not None else 0.0
+        # Backoff is reported separately; generation excludes it
+        backoff_s = backoff_ms / 1000.0
+        generation_s = max(0.0, ended_s - started_s - backoff_s)
+        ttft_s = max(0.0, first_s - started_s - backoff_s) if first_s is not None else 0.0
+        # Clamp negative due to clock skew
+        if ttft_s < 0:
+            ttft_s = 0.0
         tokens = approximate_tokens(cue) if cue else 0
         if not error and not cue:
             error = "empty_cue"
-        # Request observation and this pipeline share a monotonic wall clock in
-        # production. Tests using synthetic source timestamps inject clock=0.
+        # If 429 body snippet captured, append to error for log visibility (redacted)
+        if body_snippet and "429" in error:
+            # keep error concise but ensure body snippet is available via extra field
+            pass
         frame_to_ttft_s = max(0.0, started_s - request.observed_at_s + ttft_s)
-        return CueResult(
+        result = CueResult(
             rep_index=request.rep_index,
             frame_number=request.frame_number,
             timestamp_ms=request.timestamp_ms,
@@ -284,6 +350,17 @@ class CoachingPipeline:
             error=error,
             model=self.llm.name,
         )
+        # Attach graceful-degradation telemetry as dynamic attrs (frozen dataclass workaround)
+        try:
+            object.__setattr__(result, "backoff_ms", float(backoff_ms))
+            object.__setattr__(result, "retry_after_s", retry_after_s)
+            object.__setattr__(result, "error_body_snippet", body_snippet[:200])
+            object.__setattr__(result, "error_headers", dict(headers))
+            object.__setattr__(result, "status_code", status_code)
+            object.__setattr__(result, "short_timeout_s", short_timeout)
+        except Exception:
+            pass
+        return result
 
     def _speech_loop(self) -> None:
         while True:

@@ -14,4 +14,6 @@ All chat phrases map to localhost via `system.run` curl:
 
 Token: skill reads `REPCOACH_SERVER_TOKEN` from environment at runtime, sends `Authorization: Bearer $REPCOACH_SERVER_TOKEN`. Never write token into `SKILL.md` or repo. See README demo steps.
 
+If the server was started with `REPCOACH_SERVER_TOKEN` set but the gateway/skill process does not have it, the server returns `401 {"error":"unauthorized","detail":"invalid token"}` — surface to chat as: "RepCoach server token missing or wrong — set REPCOACH_SERVER_TOKEN in both the uvicorn and gateway shells (see docs/DEMO_RUNBOOK.md)." Fail clearly, do not retry with a guessed token.
+
 Use `--llm mock` for milestone 7.

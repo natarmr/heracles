@@ -180,10 +180,15 @@ class SessionRunner:
                 assert isinstance(event.result, CueResult)
                 result = event.result
                 self.latest_metrics = result
+                # Graceful degradation telemetry: backoff separate from model latency,
+                # 429 body snippet (redacted) and headers logged, capped Retry-After.
+                backoff_ms = getattr(result, "backoff_ms", 0.0)
+                retry_after_s = getattr(result, "retry_after_s", None)
+                body_snippet = getattr(result, "error_body_snippet", "")
+                err_headers = getattr(result, "error_headers", {})
+                status_code = getattr(result, "status_code", None)
                 self.logger.log_llm_call(
                     result.rep_index,
-                    # The immutable prompt is correlated by its rep request;
-                    # no user text or key is reconstructed at completion time.
                     prompt_chars=0,
                     ttft_ms=result.ttft_ms,
                     total_ms=result.generation_ms,
@@ -194,6 +199,11 @@ class SessionRunner:
                     cancelled=result.cancelled,
                     frame_number=result.frame_number,
                     frame_to_ttft_ms=result.frame_to_ttft_ms,
+                    backoff_ms=round(float(backoff_ms), 2),
+                    retry_after_s=retry_after_s,
+                    error_body_snippet=body_snippet[:200] if isinstance(body_snippet, str) else "",
+                    error_headers=dict(err_headers) if isinstance(err_headers, dict) else {},
+                    status_code=status_code,
                     status=(
                         "cancelled" if result.cancelled
                         else "error" if result.error else "generated"
@@ -269,7 +279,18 @@ class SessionRunner:
             rep_state = RepState(count=self.session.rep_count, phase=phase, last=last_rep)
             cue_state = CueState(text=self.latest_cue, state="final" if self.latest_cue else "idle", age_ms=0.0)
             mode = "mock" if self.settings.is_mock_llm else "live"
-            latency = LatencyState(mode=mode, ttft_ms=float(self.latest_metrics.ttft_ms or 0), total_ms=float(self.latest_metrics.generation_ms or 0), tok_s=float(self.latest_metrics.tokens_per_sec or 0), median_ttft_ms=float(self.latest_metrics.ttft_ms or 0), p95_total_ms=float(self.latest_metrics.generation_ms or 0), n_calls=1 if self.latest_metrics.cue else 0)
+            n_calls_val = 1 if (self.latest_metrics.cue or self.latest_metrics.error) else 0
+            latency = LatencyState(mode=mode, ttft_ms=float(self.latest_metrics.ttft_ms or 0), total_ms=float(self.latest_metrics.generation_ms or 0), tok_s=float(self.latest_metrics.tokens_per_sec or 0), median_ttft_ms=float(self.latest_metrics.ttft_ms or 0), p95_total_ms=float(self.latest_metrics.generation_ms or 0), n_calls=n_calls_val)
+            # degraded flag: last LLM call failed (error present) -> HUD shows pill
+            try:
+                is_degraded = bool(self.latest_metrics.error)
+                object.__setattr__(latency, "degraded", is_degraded)
+                # also expose failures count for backwards compat
+                object.__setattr__(latency, "failures", 1 if is_degraded else 0)
+                if is_degraded:
+                    object.__setattr__(latency, "error", self.latest_metrics.error)
+            except Exception:
+                pass
             session_info = SessionInfo(id=self.logger.session_id, exercise="squat", source="camera")
             try:
                 src = self.settings.source
