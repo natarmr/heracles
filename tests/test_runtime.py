@@ -185,6 +185,16 @@ def test_shutdown_during_slow_generation_is_bounded_and_audited() -> None:
     assert all(event.kind != "speech" for event in pipeline.drain())
 
 
+def test_clean_shutdown_does_not_wait_for_work_that_was_never_queued() -> None:
+    speaker = RecordingSpeaker()
+    pipeline = CoachingPipeline(Settings(), FakeLLM(), speaker)
+    started = time.monotonic()
+    events = pipeline.finish(timeout=1.0)
+    assert time.monotonic() - started < 0.2
+    assert events == []
+    assert speaker.closed
+
+
 def test_speech_error_is_reported_without_duplicate_generation() -> None:
     class BadSpeaker(RecordingSpeaker):
         def say(self, text):

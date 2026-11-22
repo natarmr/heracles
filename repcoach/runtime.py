@@ -89,6 +89,10 @@ class CoachingPipeline:
         self._active_speech_rep = 0
         self._generation_done = threading.Event()
         self._speech_done = threading.Event()
+        # No work is in flight at startup. Leaving these unset would make a
+        # clean finish() wait the full timeout for work that was never queued.
+        self._generation_done.set()
+        self._speech_done.set()
         self._generation_thread = threading.Thread(
             target=self._generation_loop, name="repcoach-cue", daemon=True
         )
