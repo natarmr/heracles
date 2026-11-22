@@ -9,7 +9,7 @@ Total 20 sec, horizontal 1080p (or native) at 30 fps, single continuous take. Th
 
 | Sec | Action (what athlete does) | What viewer sees on HUD | What to say / caption |
 |-----|---------------------------|------------------------|----------------------|
-| 0–3 | **Hook + setup.** Stand tall, full body in frame, 3-2-1 countdown (demo mode). | Countdown 3-2-1 centered, then clean HUD with mode badge (MOCK or LIVE) and rep counter at 0. | "RepCoach — local form cues. Watch the red LOCAL alerts." |
+| 0–3 | **Hook + setup.** Stand tall, full body in frame, 3-2-1 countdown (demo mode). | Countdown 3-2-1 centered, then clean HUD with mode badge (MOCK or LIVE) and rep counter at 0. | "Heracles — local form cues. Watch the red LOCAL alerts." |
 | 3–8 | **Rep 1 — GOOD.** One clean squat to depth, chest tall, knees out. | Skeleton green, form ring ~80-95, rep ticks to 1, no alert. If AI coach enabled, occasional AI COACH cue may appear ("Nice depth") after the rep — labeled AI COACH. | "First rep is clean — no nag." |
 | 8–13 | **Rep 2 — FAULTY.** Intentionally shallow OR forward-lean (pick one, not both). | **Immediate red LOCAL pill** ("LOCAL • SHALLOW DEPTH" or "LOCAL • FORWARD LEAN") on same frame as fault, held ~1.2 s. Still MOCK/LIVE badge visible; if live failed, DEGRADED pill shows. | "Second rep is shallow — LOCAL alert is instant, on-device." |
 | 13–18 | **Rep 3 — CORRECTED.** Visibly deeper, chest up, knees out. | Athlete corrects. Red alert clears. Rep ticks to 3. **Green flash** on rep counter (+0.45 s), form ring jumps to green, skeleton goes green. No repeat alert. | "Corrected. No nag — the cue did its job." |
@@ -48,13 +48,13 @@ Total 20 sec, horizontal 1080p (or native) at 30 fps, single continuous take. Th
 ## Caption options (3) — truthful: LOCAL vs AI COACH, no speed claim unless from real live log with date
 
 **Option A — mock demo (honest, no live claim):**
-> RepCoach demo (20s): Rep 1 clean → Rep 2 shallow gets an instant LOCAL alert (on-device, 0-frame) → Rep 3 corrected, green flash. Red = LOCAL (pose+heuristics). Green cues labeled AI COACH are the LLM — this take is MOCK (offline, no Kimi call). Speed claim needs a logged live run with date.
+> Heracles demo (20s): Rep 1 clean → Rep 2 shallow gets an instant LOCAL alert (on-device, 0-frame) → Rep 3 corrected, green flash. Red = LOCAL (pose+heuristics). Green cues labeled AI COACH are the LLM — this take is MOCK (offline, no Kimi call). Speed claim needs a logged live run with date.
 
 **Option B — live demo with real measurement:**
-> RepCoach LIVE take (20s, {date} {n} logged calls): local faults still 0-frame (red LOCAL). AI coach cue landed at TTFT {ms} ms / tok/s {tok} on `moonshotai-kimi-k3.1-pro-trial` (see `logs/kimi_probe.jsonl`). When Kimi was rate-limited, HUD showed DEGRADED — local still worked. Mock is {mock_ms}ms TTFT offline.
+> Heracles LIVE take (20s, {date} {n} logged calls): local faults still 0-frame (red LOCAL). AI coach cue landed at TTFT {ms} ms / tok/s {tok} on `moonshotai-kimi-k3.1-pro-trial` (see `logs/kimi_probe.jsonl`). When Kimi was rate-limited, HUD showed DEGRADED — local still worked. Mock is {mock_ms}ms TTFT offline.
 
 **Option C — degraded honesty:**
-> RepCoach take (20s): MOCK mode — Kimi was 429/timeout in the last 30 min (`logs/kimi_probe.jsonl` @ {ts}), so the HUD shows DEGRADED and AI COACH cues are paused. LOCAL alerts (lean/shallow, 0-frame) still run on-device. Replay mock numbers only as MOCK, never as live.
+> Heracles take (20s): MOCK mode — Kimi was 429/timeout in the last 30 min (`logs/kimi_probe.jsonl` @ {ts}), so the HUD shows DEGRADED and AI COACH cues are paused. LOCAL alerts (lean/shallow, 0-frame) still run on-device. Replay mock numbers only as MOCK, never as live.
 
 **Rules:**
 - Never present mock TTFT as live.

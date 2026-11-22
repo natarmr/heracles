@@ -27,19 +27,19 @@ Pi portability / offline-first interfaces — not fitness advice, not LLM benchm
 
 ---
 
-**Title:** RepCoach on Pi 5 path — local MediaPipe pose + streaming LLM cue, same seams on Windows and Pi (mock demo, live not demo-ready)
+**Title:** Heracles on Pi 5 path — local MediaPipe pose + streaming LLM cue, same seams on Windows and Pi (mock demo, live not demo-ready)
 
 **Body (markdown):**
 
-Hi all — building RepCoach, a realtime squat form reminder: webcam → local MediaPipe pose → RepCounter (EMA/hysteresis/min-dwell) → per-rep features → streaming LLM cue ≤10 words spoken aloud. HUD shows TTFT/tok/s because the cue has to land before the next rep (~2 s) or it's late. **Form reminder, not medical advice.**
+Hi all — building Heracles, a realtime squat form reminder: webcam → local MediaPipe pose → RepCounter (EMA/hysteresis/min-dwell) → per-rep features → streaming LLM cue ≤10 words spoken aloud. HUD shows TTFT/tok/s because the cue has to land before the next rep (~2 s) or it's late. **Form reminder, not medical advice.**
 
 **Why posting here:** Windows/Python 3.12 is what's running today (45 tests, headless gate passes). Pi 5 port is next and the whole point of the post — same four seams: `capture` (OpenCV → picamera2), `pose` (MediaPipe Tasks — same bundle), `speak` (pyttsx3 SAPI → eSpeak), `llm` (same streaming client). Each interface has a mock/null in the same module so dev stays offline. No code rewrite for the loop, just swapped impls. Stubs for FastAPI control server exist (`server.py`) but milestone 6 is not started.
 
 **What's honest about speed:**
 
 - `site/data/latency.json` + `logs/*.jsonl`, 2026-11-22:
-  - Mock LLM (offline, n=10): TTFT median **30.5 ms** / worst 58.2 ms, total 88.6 ms, 111.7 tok/s (tokens `ceil(chars/4)` estimates, not tokenizer).
-  - Live Kimi `moonshotai-kimi-k3.1-pro-trial` via Cerebras `https://api.cerebras.ai/v1` (16 attempts, `timeout=5.0s`): **2 succeeded** — TTFT **4371.9 ms** and **8875.9 ms**, 12 & 9 tokens; **14 failed** (13×429 RateLimit, 1×timeout). Not demo-ready — mock is the honest demo path right now.
+  - Mock LLM (offline, n=10, 2026-11-21): TTFT median **30.5 ms** / worst 58.2 ms, total 88.6 ms (n=10) — ~11–13 tokens per cue, so tok/s is dominated by TTFT and isn't meaningful (tokens `ceil(chars/4)` estimates, not tokenizer).
+  - Live Kimi `moonshotai-kimi-k3.1-pro-trial` via Cerebras `https://api.cerebras.ai/v1` (16 attempts, n=2, 2026-11-22): **2 successes** — TTFT **4371.9 ms** (total 4374.7 ms) and **8875.9 ms** (total 8884.5 ms), n=2; **14 failed** (13×429 RateLimit, 1×timeout). Probe TTFT 4426 ms / total 4470 ms (n=1, 2026-11-22T23:10Z). Not demo-ready — mock is the honest demo path right now. *tok/s not meaningful for ~13 tokens.*
   - Pose (MediaPipe 1.2.3 `pose_landmarker_lite.task`, 5 synthetic 640×480 frames, CPU): 30.8 FPS / 32.42 ms, 0 detections — gradient frames have no person, so not a real-person rate. Logged in `docs/DEVLOG.md`.
 
 **Demo video honesty:** split-screen of same squat set (replayed frames). Left = REAL MOCK TTFT 30ms n=39 2026-11-22. Right = **SIMULATED +2500ms delay (not a real provider)** — we inject +2500 ms into the same cue. No latency number on the right; N is `--delay-ms` param (`scripts/make_demo.py --delay-ms 2500`), not a provider measurement. Timeline strip: white rep ticks, green real cue before next rep, orange simulated cue after. Final 2-sec card bakes median/n/date/source from `logs/`. Build it with or without `--clip clip.mp4` (synthetic fallback renders 90 gradient frames so headless CI passes).

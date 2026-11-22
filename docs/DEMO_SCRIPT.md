@@ -1,4 +1,4 @@
-# Demo Script — RepCoach 20-sec X video
+# Demo Script — Heracles 20-sec X video
 
 **Goal:** viewers see the same squat set split-screen, left = real pipeline
 (mid-set cue), right = artificially delayed baseline (cue lands after the rep).
@@ -24,7 +24,7 @@ each latency measurement so numbers stay honest.
   live is not demo-ready — say so. Do not present mock as live.
 - Demo run's own median (written in ``demo.mp4`` final frame and stdout) must
   equal ``median(ttft_ms)`` of successful ``llm_call`` records in ``logs/``
-  at generation time — see ``repcoach/compare.py:load_real_latency_stats``.
+  at generation time — see ``Heracles/compare.py:load_real_latency_stats``.
 
 ---
 
@@ -80,11 +80,11 @@ audio — keep each cue ≤10 words.
 ## Captions (X post text — keep SIMULATED label)
 
 **Option A (short):**
-> RepCoach cue speed: left = real pipeline (median TTFT 31ms, n=11, 2026-11-22) lands mid-set;
+> Heracles cue speed: left = real pipeline (median TTFT 31ms, n=11, 2026-11-22) lands mid-set;
 > right = SIMULATED +2500ms delay (not a real provider) lands after the rep. Same squat set replayed to both sides. Speed is the feature.
 
 **Option B (with live honesty):**
-> Same 4-rep squat, split-screen. Left: RepCoach mock pipeline median 30.5ms TTFT (10 runs) — cue mid-set.
+> Same 4-rep squat, split-screen. Left: Heracles mock pipeline median 30.5ms TTFT (10 runs) — cue mid-set.
 > Right: SIMULATED +2500ms delay (not a real provider) — cue after the rep. Live Kimi measured 4.4/8.9s TTFT (2/16 succeeded, 2026-11-22) — not demo-ready, so mock is the honest demo path.
 
 Never drop the ``SIMULATED … (not a real provider)`` phrase. Never show a latency
@@ -118,7 +118,7 @@ number on the right side. Only left numbers trace to ``logs/``.
 
 - [ ] ``__delay_ms`` in right header equals ``--delay-ms`` param (2500 default) and post text N matches.
 - [ ] Right side header literally contains ``SIMULATED`` and ``(not a real provider)``.
-- [ ] Left median TTFT / n / date equal ``repcoach.compare.load_real_latency_stats`` on current ``logs/``.
+- [ ] Left median TTFT / n / date equal ``Heracles.compare.load_real_latency_stats`` on current ``logs/``.
 - [ ] Final frame left box numbers = ``summarize_logs.py`` on same ``logs/``.
 - [ ] Both sides show identical frames (same rep) at same wall time until cues diverge.
 - [ ] Timeline strip has white rep ticks, green real dots, orange simulated dots, yellow playhead.

@@ -3,7 +3,7 @@
 All numbers are **real measured values**, labeled with mode, date and conditions.
 Mock = offline deterministic (`MockLLMClient`); Live = Kimi `moonshotai-kimi-k3.1-pro-trial` via `https://api.cerebras.ai/v1` streaming; [CHECK] marks assumptions until real squat clips land (Milestone 6.3).
 
-Source of truth: `scripts/smoke_llm_latency.py` + `scripts/smoke_session.py` + `scripts/ui_demo.py --bench` → `logs/session-*.jsonl` → `site/data/latency.json`. `frame_to_ttft_ms` starts at the rep-completing frame (see `repcoach/session.py:observed_at_s` + `repcoach/runtime.py:CueResult.frame_to_ttft_ms`).
+Source of truth: `scripts/smoke_llm_latency.py` + `scripts/smoke_session.py` + `scripts/ui_demo.py --bench` → `logs/session-*.jsonl` → `site/data/latency.json`. `frame_to_ttft_ms` starts at the rep-completing frame (see `Heracles/session.py:observed_at_s` + `Heracles/runtime.py:CueResult.frame_to_ttft_ms`).
 
 ## 1. Per-rep timeline
 
@@ -17,7 +17,7 @@ Measured edges (ms unless noted):
 | Edge | Mock (LIVE-labeled MOCK) | Live Kimi (LIVE) | How measured |
 |---|---|---|---|
 | `rep end → prompt built` | <1 ms (`Coach.build_prompt()` compact JSON + `prompt_with_history()` ≤3 prev reps, `json.dumps` separators, deterministic) | same (<1 ms) — no model call | `time.perf_counter` around `Coach.build_prompt` in `session.py`; negligible vs TTFT |
-| `prompt built → request sent` (client overhead) | ~0 ms (mock streams in-process) | <5 ms before socket — `LLMClient.stream()` enters `OpenAI(...).chat.completions.create(stream=True)` immediately; overhead is `OpenAI` client setup, not network | code path `repcoach/llm.py:LiveLLMClient.stream`; separated from TTFT by `first_s - started_s` in `runtime.py:_generate` |
+| `prompt built → request sent` (client overhead) | ~0 ms (mock streams in-process) | <5 ms before socket — `LLMClient.stream()` enters `OpenAI(...).chat.completions.create(stream=True)` immediately; overhead is `OpenAI` client setup, not network | code path `Heracles/llm.py:LiveLLMClient.stream`; separated from TTFT by `first_s - started_s` in `runtime.py:_generate` |
 | `request sent → first token (TTFT)` | **median 30.50 ms**, worst 58.20, p95 53.66 — `n=10`, 2026-11-21T21:02Z, Windows/Python 3.12, `MockLLMClient(first_token_delay 30ms + 8ms/word)` | **Window 1** (2026-11-22T15:57+05:30): 2 successes TTFT **4371.9**, **8875.9** ms, `n_attempts=16`, `13×429 RateLimitError + 1×APITimeoutError`; **Window 2** (user-reported, ~2026-11-22T16:38+05:30): 1 success ~4400 ms, 1 timeout, 4×429 (`n=6`); **Window 3** (2026-11-22T16:32+05:30 IST, this session): `n=20` + `n=6 --pause 5` → 0/20 + 0/6, all `429 high traffic` | `smoke_llm_latency.py:one_run` — `perf_counter` at `client.stream(prompt)` start → first `yield`; `runtime.py:_generate` `ttft_s = first_s - started_s`; logged as `llm_call.ttft_ms` |
 | `first token → cue complete (streaming)` | total median **88.62**, worst 140.23, p95 138.38 → streaming ≈ **58 ms** (total−TTFT); demo `n=39` mock median TTFT 30.4 ms confirms | Window 1 totals **4374.7**, **8884.5** ms → streaming ≈ **3–9 ms** after TTFT (short ≤10-word cue, 9/12 tokens); Window 2 ~4400 ms total | same `total_ms = (ended - started)*1000`, `generation_ms` in `CueResult` |
 | `cue complete → speech starts` (queue wait) | 0 ms (single-slot `CoachingPipeline._speech_queue`, mock cue immediate) | 0 ms if no stale queued speech; stale superseded → `superseded_before_speech` logged, not spoken | `SpeechResult.wait_ms = started_s - completed_at_s` in `runtime.py:_speech_loop` |
@@ -50,7 +50,7 @@ Pose stays on the frame thread by design (Milestone 5); HUD is measured separate
 
 **Policy: drop, never queue.** Chosen because a stale “go deeper” after the athlete already started the next squat is worse than silence, and queuing would cascade.
 
-Implementation (already in `repcoach/runtime.py`, verified, not changed in this doc):
+Implementation (already in `Heracles/runtime.py`, verified, not changed in this doc):
 
 - **Queued work:** `submit(request)` supersedes not-yet-started work: previous `_CueWork` → `cancelled`/`superseded_before_generation`, previous `_SpeechWork` → `cancelled`/`superseded_before_speech` (`_take_nowait` + `put_nowait` on maxsize=1 queues). Bounded, non-blocking.
 - **In-flight LLM stream:** cannot safely be force-killed (Python SDK thread). `finish(timeout=1.0)` waits bounded; if `version != _version` at delivery, result is published as `cancelled`/`superseded_or_shutdown_before_delivery` and **not** queued to speech (`_generation_loop`). Daemon threads may be left to process exit; `timeout` prevents hang.
@@ -76,7 +76,7 @@ No change needed for 6.2 — policy matches spec. Future measurement for `TIMING
 
 Live reasoning sweep: endpoint exposes model choice only (`moonshotai-kimi-k3.1-pro-trial` is the Kimi model; `gpt-oss-120b`/`qwen-3.8-27b` also listed but not allowed per track — brief 6.1 asks lowest reasoning that gives good cues, logged as tried via model param). No extra reasoning flag found in `openai` client for this endpoint; TTFT is the observed knob.
 
-Cue cap: `repcoach/coach.py:clip_cue()` hard 10-word truncate; empty → `error=empty_cue`, over-long/non-English → truncated, never crash. Verified via `tests/test_cli.py` + manual llm_call cues (≤10 words).
+Cue cap: `Heracles/coach.py:clip_cue()` hard 10-word truncate; empty → `error=empty_cue`, over-long/non-English → truncated, never crash. Verified via `tests/test_cli.py` + manual llm_call cues (≤10 words).
 
 *Written 2026-11-22 Asia/Calcutta. Second window attempted 2026-11-22T16:32+05:30 IST — all 429s — so live median unchanged; Kimi-only per track, mock numbers marked MOCK, simulated delays marked SIMULATED.*
 

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="RepCoach — real-time local alerts (0-frame) + AI coach Kimi (~4.4s n=1 when available). Webcam to MediaPipe to rep stats to a spoken cue in ≤10 words.">
-<title>RepCoach — the cue has to land before the next rep</title>
+<meta name="description" content="Heracles — real-time local alerts (0-frame) + AI coach Kimi (~4.4s n=1 when available). Webcam to MediaPipe to rep stats to a spoken cue in ≤10 words.">
+<title>Heracles — the cue has to land before the next rep</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -251,10 +251,10 @@ hr.soft{border:none; border-top:1px solid var(--border); margin:18px 0}
 
 <header class="nav" role="banner">
   <div class="nav-inner">
-    <a class="brand" href="#" aria-label="RepCoach home">
+    <a class="brand" href="#" aria-label="Heracles home">
       <span class="brand-mark" aria-hidden="true">RC</span>
       <span>
-        <span class="brand-name">RepCoach</span>
+        <span class="brand-name">Heracles</span>
         <span class="brand-sub" style="display:block">webcam → pose → cue</span>
       </span>
     </a>
@@ -280,7 +280,7 @@ hr.soft{border:none; border-top:1px solid var(--border); margin:18px 0}
           <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Real-time form coach — hackathon build</div>
           <h1>The cue has to land <span>before the next rep.</span></h1>
           <p class="lead">
-            RepCoach watches your squat through the webcam, counts reps locally with MediaPipe,
+            Heracles watches your squat through the webcam, counts reps locally with MediaPipe,
             and speaks a coaching cue of <strong>10 words or fewer</strong> — local alerts are 0-frame (instant); AI coach Kimi is ~4.4s n=1 on 2026-11-22 when available (not real-time under rate limits, see Latency).
             The HUD shows the numbers that matter: latency, TTFT, tokens/sec.
           </p>
@@ -290,7 +290,7 @@ hr.soft{border:none; border-top:1px solid var(--border); margin:18px 0}
           </div>
           <div class="meta-row" aria-label="Project meta">
             <span class="meta-pill"><strong>Windows</strong> + Python 3.12 first</span>
-            <span class="meta-pill"><strong>Pi 5</strong> port next</span>
+<span class="meta-pill"><strong>Windows</strong> tested — Pi port not completed</span>
             <span class="meta-pill"><strong>tests</strong> · mock + live smoke — run <code>pytest -q</code></span>
           </div>
         </div>
@@ -322,7 +322,7 @@ hr.soft{border:none; border-top:1px solid var(--border); margin:18px 0}
     <div class="wrap">
       <p class="kicker">Why speed matters</p>
       <h2>Three lines, one budget.</h2>
-      <p class="section-desc">A late cue is a useless cue. RepCoach treats latency as the product requirement, not a footnote.</p>
+      <p class="section-desc">A late cue is a useless cue. Heracles treats latency as the product requirement, not a footnote.</p>
       <div class="grid-3">
         <div class="card">
           <div class="card-num" aria-hidden="true">1</div>
@@ -353,7 +353,7 @@ hr.soft{border:none; border-top:1px solid var(--border); margin:18px 0}
       <div class="arch-wrap" role="img" aria-label="Architecture: capture to pose to angles to rep counter to coach to LLM to speaker, with metrics, HUD, and JSONL logs">
         <!-- inline SVG diagram — no external image -->
         <svg viewBox="0 0 860 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="archTitle archDesc">
-          <title id="archTitle">RepCoach architecture</title>
+          <title id="archTitle">Heracles architecture</title>
           <desc id="archDesc">Capture feeds Pose, which feeds Angles and RepCounter, which feeds Coach, which streams to LLM and then Speaker. HUD, Metrics and JSONL logs observe the pipeline. Config comes from env.</desc>
           <style>
             .box{fill:var(--svg-box); stroke:var(--svg-stroke); stroke-width:1.2; rx:12}
@@ -440,7 +440,7 @@ hr.soft{border:none; border-top:1px solid var(--border); margin:18px 0}
           <line x1="622" y1="116" x2="616" y2="146" class="arrow" opacity="0.7"/>
 
           <!-- bottom seam note -->
-          <text x="12" y="218" class="note-svg">Platform seams (ABCs): capture · pose · llm · speak — swap impls, not the loop. Pi port keeps the same contract.</text>
+          <text x="12" y="218" class="note-svg">Platform seams (ABCs): capture · pose · llm · speak — capture, pose, speech and LLM client sit behind interfaces; only Windows tested.</text>
           <text x="12" y="234" class="note-svg">Frame thread: capture → pose → angles → rep event. Off-thread (single-slot, superseding): LLM stream → speech. Shutdown is deadline-bounded.</text>
           <text x="12" y="254" class="note-svg">Never commit .env. Settings.safe_dict() is the only printable config. Token counts are ceil(chars/4) estimates.</text>
 
@@ -522,7 +522,7 @@ hr.soft{border:none; border-top:1px solid var(--border); margin:18px 0}
 
       <div class="tabs" role="tablist" aria-label="Platform">
         <button class="tab" role="tab" aria-selected="true" data-tab="win" id="tab-win">Windows / PowerShell</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="pi" id="tab-pi">Raspberry Pi 5</button>
+<button class="tab" role="tab" aria-selected="false" data-tab="pi" id="tab-pi">Other platforms</button>
       </div>
 
       <div class="run-grid">
@@ -545,18 +545,12 @@ python main.py --source clip.mp4 --frames 300 --display
 python scripts/summarize_logs.py</code></pre>
         </div>
         <div class="code-card" id="panel-pi" role="tabpanel" aria-labelledby="tab-pi" hidden>
-          <div class="code-head"><strong>Raspberry Pi 5 — same loop, swapped seams</strong> <button class="copy-btn" data-copy="code-pi">Copy</button></div>
-<pre><code id="code-pi"># Pi port keeps the four seams: capture / pose / speak / llm
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt && pip install -e .
-cp .env.example .env   # set REPCOACH_LLM_MODE, POSE_MODEL_PATH
-
-# synthetic gate (no camera needed)
+          <div class="code-head"><strong>Other platforms — not tested</strong> <button class="copy-btn" data-copy="code-pi">Copy</button></div>
+<pre><code id="code-pi"># Capture, pose, speech and the LLM client sit behind interfaces so other platforms could be supported;
+# only Windows has been tested; a Raspberry Pi port wasn't completed.
+# The synthetic gate below is Windows-tested; other platforms would need validation.
 python scripts/smoke_session.py --synthetic --frames 30 --headless
-
-# live camera when hardware is present
-python main.py --display
-# --source clip.mp4 still works; same JSONL logs in logs/</code></pre>
+# --source clip.mp4 still works where supported; same JSONL logs in logs/</code></pre>
         </div>
 
         <div class="code-card">
@@ -597,7 +591,7 @@ python scripts/summarize_logs.py               # readable summary of logs/*.json
       <div class="grid-3">
         <div class="card">
           <h3>Not a physiotherapist</h3>
-          <p>RepCoach counts squats and nudges form. It does not diagnose, treat, or prevent injury. Use your judgement and a qualified coach for pain or medical concerns.</p>
+          <p>Heracles counts squats and nudges form. It does not diagnose, treat, or prevent injury. Use your judgement and a qualified coach for pain or medical concerns.</p>
         </div>
         <div class="card">
           <h3>Live LLM is not demo-ready</h3>
@@ -615,7 +609,7 @@ python scripts/summarize_logs.py               # readable summary of logs/*.json
     <div class="wrap">
       <div class="footer-grid">
         <div>
-          <h3>RepCoach</h3>
+          <h3>Heracles</h3>
           <p style="margin:0; max-width:48ch">Built for a 24-hour hackathon. The point is the deadline in the loop — a cue that arrives late is a cue that doesn’t exist. <a href="https://github.com">Repository</a> · <a href="#latency">Latency JSON</a> · <a href="data/latency.json">data/latency.json</a></p>
           <hr class="soft">
           <p style="margin:0; font-size:12px">Credits: MediaPipe (Google) for pose · Cerebras + Moonshot Kimi for LLM · pyttsx3 for speech · OpenCV for capture. Secrets stay in <code>.env</code> (gitignored); <code>Settings.safe_dict()</code> is the only printable config.</p>
@@ -631,7 +625,7 @@ python scripts/summarize_logs.py               # readable summary of logs/*.json
           </ul>
         </div>
       </div>
-      <p style="margin-top:18px; font-size:11px; color:var(--muted-2)">© 2026 RepCoach. One typeface pair (Inter + JetBrains Mono), one accent, generous whitespace, no stock imagery. Light/dark via <code>prefers-color-scheme</code> + toggle. Self-contained: single HTML file, no build step.</p>
+      <p style="margin-top:18px; font-size:11px; color:var(--muted-2)">© 2026 Heracles. One typeface pair (Inter + JetBrains Mono), one accent, generous whitespace, no stock imagery. Light/dark via <code>prefers-color-scheme</code> + toggle. Self-contained: single HTML file, no build step.</p>
     </div>
   </footer>
 </main>
@@ -641,7 +635,7 @@ python scripts/summarize_logs.py               # readable summary of logs/*.json
 (function(){
   const btn=document.getElementById('themeBtn');
   const icon=document.getElementById('themeIcon');
-  const stored=localStorage.getItem('repcoach-theme');
+  const stored=localStorage.getItem('Heracles-theme');
   if(stored) document.documentElement.setAttribute('data-theme', stored);
   function label(){
     const cur=document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark':'light');
@@ -655,7 +649,7 @@ python scripts/summarize_logs.py               # readable summary of logs/*.json
     const effective=cur || (sysDark?'dark':'light');
     const next=effective==='dark'?'light':'dark';
     document.documentElement.setAttribute('data-theme', next);
-    localStorage.setItem('repcoach-theme', next);
+    localStorage.setItem('Heracles-theme', next);
     label();
   });
 })();

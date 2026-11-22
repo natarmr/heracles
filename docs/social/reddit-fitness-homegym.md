@@ -36,11 +36,11 @@ Squat form nudge / cue timing — not weight advice, not program, not medical. F
 
 **Body (markdown) — shared:**
 
-Hey — I built RepCoach for my garage setup because a cue that lands after the next rep is useless. It's a **form reminder, not medical advice** — it counts reps and nudges "knees out / chest tall / depth," it does not diagnose or prevent injury. See a pro for pain.
+Hey — I built Heracles for my garage setup because a cue that lands after the next rep is useless. It's a **form reminder, not medical advice** — it counts reps and nudges "knees out / chest tall / depth," it does not diagnose or prevent injury. See a pro for pain.
 
 **How it works in plain English:**
 
-Webcam (or `clip.mp4`) → local MediaPipe pose (no cloud for the body) → knee/hip angles with EMA smoothing → RepCounter state machine (hysteresis: down 125° / up 160°, min-dwell 3, alpha 0.4, min-depth 45°) → per-rep features (angles, depth, tempo ~2 s, drift vs earlier reps) → LLM returns **≤10 words** ("Drive your knees out, keep chest tall") → spoken aloud. One rep → at most one cue, one rep log, one terminal LLM record. HUD shows TTFT/tok/s because speed is the feature.
+Webcam (or `clip.mp4`) → local MediaPipe pose (no cloud for the body) → knee/hip angles with EMA smoothing → RepCounter state machine (hysteresis: down 125° / up 160°, min-dwell 3, alpha 0.4, min-depth 45°) → per-rep features (angles, depth, tempo ~2 s, drift vs earlier reps) → LLM returns **≤10 words** ("Drive your knees out, keep chest tall") → spoken aloud. One rep → at most one cue, one rep log, one terminal LLM record. HUD shows TTFT and total latency (tok/s not meaningful for ~13 tokens) because speed is the feature.
 
 **What that 10-word / 2-second budget means:**
 
@@ -48,7 +48,7 @@ A squat rep is ~2 seconds. If the cue arrives after you've started the next desc
 
 **Honest numbers (not selling):**
 
-- Mock LLM (offline, no network, n=10, 2026-11-21): TTFT median **30.5 ms** / worst 58.2 ms, total 88.6 ms, ~111 tok/s. Tokens are `ceil(chars/4)` estimates.
+- Mock LLM (offline, no network, n=10, 2026-11-21): TTFT median **30.5 ms** / worst 58.2 ms, total 88.6 ms (n=10, 2026-11-21, ~13 tokens per cue, tok/s not meaningful). Tokens are `ceil(chars/4)` estimates.
 - Live Kimi `moonshotai-kimi-k3.1-pro-trial` via Cerebras (2026-11-22, 16 attempts): **only 2 succeeded** — TTFT **4.37 s and 8.88 s**; 14 failed (13×429 rate limit, 1 timeout). Not demo-ready. So the honest demo uses mock; live is logged but not claimed.
 - Real-person counting: **still synthetic-only.** `pytest -q` 45 passed on synthetic squat sequences (full/partial/hysteresis cases). Real clip accuracy needs a person in frame — that's the blocker, not a claim. Same with live camera FPS and audible TTS.
 

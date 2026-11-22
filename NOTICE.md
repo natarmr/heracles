@@ -1,4 +1,4 @@
-# NOTICE / Credits — RepCoach
+# NOTICE / Credits — Heracles
 
 This project (MIT, 2026, holder TBD per M11 decision) uses third-party components. Licenses verified where possible; mark [CHECK] where not yet verified in this checkout.
 
@@ -11,7 +11,7 @@ This project (MIT, 2026, holder TBD per M11 decision) uses third-party component
 | `numpy` 1.24-3 | BSD 3-Clause |  |
 | `python-dotenv` 1.0 | BSD 3-Clause |  |
 | `openai` 1.30+ | Apache 2.0 / MIT [CHECK] — PyPI says Apache 2.0, SDK used for Cerebras OpenAI-compatible endpoint. |
-| `fastapi` 0.110 + `uvicorn` 0.29 | MIT | Verified via PyPI. Control server `repcoach/server.py`. |
+| `fastapi` 0.110 + `uvicorn` 0.29 | MIT | Verified via PyPI. Control server `Heracles/server.py`. |
 | `pytest` 8.0 | MIT |  |
 | Fonts `Inter` + `JetBrains Mono` via `fonts.googleapis.com` | SIL OFL 1.1 | Publishable, via CDN, no local copy. |
 | Icons / logo / banner / social card | Original, no third-party logo, hand-authored SVG — owned. |
