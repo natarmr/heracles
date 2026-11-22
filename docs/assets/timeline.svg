@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" role="img" aria-labelledby="title desc">
+<title id="title">RepCoach Latency Timeline — where time goes per rep</title>
+<desc id="desc">Timeline per rep from frame N (rep completes) through pose, angle stats, LLM TTFT, streaming, and speech. No invented numbers — placeholders marked, measured medians noted as ranges.</desc>
+<style>
+  .mono { font-family: 'JetBrains Mono','Cascadia Code',Consolas,monospace; }
+  .label { font-family: 'Inter','Segoe UI','Helvetica Neue',Arial,sans-serif; }
+</style>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#0F172A"/>
+    <stop offset="100%" stop-color="#162032"/>
+  </linearGradient>
+  <linearGradient id="gPose" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0%" stop-color="#A78BFA"/>
+    <stop offset="100%" stop-color="#7C3AED"/>
+  </linearGradient>
+  <linearGradient id="gStats" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0%" stop-color="#22C55E"/>
+    <stop offset="100%" stop-color="#16A34A"/>
+  </linearGradient>
+  <linearGradient id="gTTFT" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0%" stop-color="#38BDF8"/>
+    <stop offset="100%" stop-color="#0284C7"/>
+  </linearGradient>
+  <linearGradient id="gStream" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.75"/>
+    <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0.55"/>
+  </linearGradient>
+  <linearGradient id="gSpeak" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0%" stop-color="#F1F5F9"/>
+    <stop offset="100%" stop-color="#CBD5E1"/>
+  </linearGradient>
+</defs>
+<rect width="1200" height="680" rx="16" fill="url(#bg)"/>
+
+<!-- Header -->
+<text x="36" y="42" class="label" font-size="16" font-weight="700" fill="#F1F5F9" letter-spacing="0.06em">REPCOACH LATENCY TIMELINE</text>
+<text x="36" y="60" class="label" font-size="11" font-weight="500" fill="#94A3B8" letter-spacing="0.08em">WHERE TIME GOES — PER REP (FRAME N COMPLETES → CUE SPOKEN)</text>
+<text x="1164" y="46" text-anchor="end" class="mono" font-size="9" fill="#64748B">frame_to_ttft = frame N → first token · BUDGET: before next rep</text>
+
+<!-- Legend -->
+<g>
+  <rect x="36" y="78" width="14" height="10" rx="3" fill="url(#gPose)"/>
+  <text x="56" y="87" class="mono" font-size="9" fill="#C4B5FD">pose</text>
+  <rect x="112" y="78" width="14" height="10" rx="3" fill="url(#gStats)"/>
+  <text x="132" y="87" class="mono" font-size="9" fill="#86EFAC">stats</text>
+  <rect x="188" y="78" width="14" height="10" rx="3" fill="url(#gTTFT)"/>
+  <text x="208" y="87" class="mono" font-size="9" fill="#7DD3FC">LLM TTFT</text>
+  <rect x="284" y="78" width="14" height="10" rx="3" fill="url(#gStream)" stroke="#38BDF8" stroke-opacity="0.5"/>
+  <text x="304" y="87" class="mono" font-size="9" fill="#7DD3FC">stream remainder</text>
+  <rect x="416" y="78" width="14" height="10" rx="3" fill="url(#gSpeak)" stroke="#94A3B8"/>
+  <text x="436" y="87" class="mono" font-size="9" fill="#E2E8F0">speech</text>
+  <rect x="502" y="78" width="14" height="10" rx="3" fill="#1E293B" stroke="#334155"/>
+  <text x="522" y="87" class="mono" font-size="9" fill="#64748B">queue wait (superseded)</text>
+  <line x1="660" y1="83" x2="688" y2="83" stroke="#EF4444" stroke-width="1.6" stroke-dasharray="5 3"/>
+  <text x="694" y="87" class="mono" font-size="9" fill="#FCA5A5">next rep starts — deadline</text>
+</g>
+
+<!-- Time axis -->
+<g>
+  <line x1="180" y1="116" x2="1120" y2="116" stroke="#334155" stroke-width="1"/>
+  <text x="180" y="130" class="mono" font-size="8" fill="#64748B">0 ms — frame N</text>
+  <text x="420" y="130" class="mono" font-size="8" fill="#64748B" text-anchor="middle">~33 ms frame</text>
+  <text x="620" y="130" class="mono" font-size="8" fill="#64748B" text-anchor="middle">200 ms</text>
+  <text x="860" y="130" class="mono" font-size="8" fill="#F59E0B" text-anchor="middle">1 s</text>
+  <text x="1080" y="130" class="mono" font-size="8" fill="#64748B" text-anchor="middle">2 s</text>
+  <!-- tick marks -->
+  <line x1="180" y1="112" x2="180" y2="120" stroke="#475569" stroke-width="1.2"/>
+  <line x1="420" y1="112" x2="420" y2="120" stroke="#475569"/>
+  <line x1="620" y1="112" x2="620" y2="120" stroke="#475569"/>
+  <line x1="860" y1="112" x2="860" y2="120" stroke="#F59E0B"/>
+  <line x1="1080" y1="112" x2="1080" y2="120" stroke="#475569"/>
+</g>
+
+<!-- Rep 1 — happy path mock -->
+<g>
+  <text x="36" y="174" class="label" font-size="12" font-weight="700" fill="#F1F5F9">Rep 1</text>
+  <text x="36" y="188" class="mono" font-size="8" fill="#22C55E">mock path ✓</text>
+  <text x="36" y="202" class="mono" font-size="7" fill="#64748B">ideal: cue lands</text>
+  <text x="36" y="214" class="mono" font-size="7" fill="#64748B">before rep 2</text>
+  <!-- track bg -->
+  <rect x="180" y="160" width="940" height="54" rx="8" fill="#1E293B" stroke="#334155"/>
+  <!-- pose ~32ms -->
+  <rect x="180" y="164" width="18" height="20" rx="4" fill="url(#gPose)"/>
+  <text x="189" y="178" text-anchor="middle" class="mono" font-size="6.5" fill="#FFF">pose</text>
+  <!-- stats ~2-4ms -->
+  <rect x="198" y="164" width="10" height="20" rx="4" fill="url(#gStats)"/>
+  <!-- TTFT mock ~30ms median -->
+  <rect x="208" y="164" width="28" height="20" rx="4" fill="url(#gTTFT)"/>
+  <text x="222" y="178" text-anchor="middle" class="mono" font-size="6" fill="#0F172A" font-weight="700">TTFT</text>
+  <!-- stream remainder ~58ms -->
+  <rect x="236" y="164" width="32" height="20" rx="4" fill="url(#gStream)"/>
+  <text x="252" y="178" text-anchor="middle" class="mono" font-size="6" fill="#0F172A">stream</text>
+  <!-- speech -->
+  <rect x="268" y="164" width="120" height="20" rx="4" fill="#F1F5F9" stroke="#94A3B8"/>
+  <text x="328" y="178" text-anchor="middle" class="mono" font-size="6.5" fill="#0F172A" font-weight="600">“Chest up — drive knees out”</text>
+  <!-- deadline marker ~1500ms rep cadence placeholder -->
+  <line x1="700" y1="160" x2="700" y2="214" stroke="#EF4444" stroke-width="1.4" stroke-dasharray="5 3"/>
+  <text x="700" y="228" text-anchor="middle" class="mono" font-size="7" fill="#FCA5A5">next rep ~1.2–2.5s</text>
+  <!-- annotations -->
+  <text x="189" y="204" text-anchor="middle" class="mono" font-size="7" fill="#C4B5FD">32ms*</text>
+  <text x="222" y="204" text-anchor="middle" class="mono" font-size="7" fill="#7DD3FC">30ms*</text>
+  <text x="252" y="204" text-anchor="middle" class="mono" font-size="7" fill="#7DD3FC">59ms*</text>
+  <text x="328" y="204" text-anchor="middle" class="mono" font-size="7" fill="#94A3B8">~600ms (pyttsx3)</text>
+</g>
+
+<!-- Rep 2 — contested / superseded -->
+<g>
+  <text x="36" y="264" class="label" font-size="12" font-weight="700" fill="#F1F5F9">Rep 2</text>
+  <text x="36" y="278" class="mono" font-size="8" fill="#F59E0B">contested</text>
+  <text x="36" y="292" class="mono" font-size="7" fill="#64748B">queue full →</text>
+  <text x="36" y="304" class="mono" font-size="7" fill="#64748B">supersede</text>
+  <rect x="180" y="250" width="940" height="54" rx="8" fill="#1E293B" stroke="#334155"/>
+  <!-- pose -->
+  <rect x="180" y="254" width="18" height="20" rx="4" fill="url(#gPose)"/>
+  <!-- stats -->
+  <rect x="198" y="254" width="10" height="20" rx="4" fill="url(#gStats)"/>
+  <!-- queue wait hatched -->
+  <rect x="208" y="254" width="44" height="20" rx="4" fill="#334155" stroke="#475569" stroke-dasharray="3 2"/>
+  <text x="230" y="268" text-anchor="middle" class="mono" font-size="6" fill="#94A3B8">queue</text>
+  <!-- previous LLM still streaming in bg dimmed -->
+  <rect x="208" y="278" width="86" height="8" rx="3" fill="#334155" opacity="0.9"/>
+  <text x="251" y="284" text-anchor="middle" class="mono" font-size="5.5" fill="#64748B">prev LLM dropped — stale</text>
+  <!-- TTFT of new rep after supersede -->
+  <rect x="252" y="254" width="28" height="20" rx="4" fill="url(#gTTFT)"/>
+  <rect x="280" y="254" width="32" height="20" rx="4" fill="url(#gStream)"/>
+  <rect x="312" y="254" width="120" height="20" rx="4" fill="#F1F5F9" stroke="#94A3B8"/>
+  <text x="372" y="268" text-anchor="middle" class="mono" font-size="6.5" fill="#0F172A" font-weight="600">latest cue wins</text>
+  <line x1="700" y1="250" x2="700" y2="304" stroke="#EF4444" stroke-width="1.4" stroke-dasharray="5 3"/>
+  <text x="230" y="294" text-anchor="middle" class="mono" font-size="7" fill="#94A3B8">wait</text>
+  <text x="282" y="294" text-anchor="middle" class="mono" font-size="7" fill="#7DD3FC">new TTFT</text>
+</g>
+
+<!-- Rep 3 — live path (slow) -->
+<g>
+  <text x="36" y="354" class="label" font-size="12" font-weight="700" fill="#F1F5F9">Rep 3</text>
+  <text x="36" y="368" class="mono" font-size="8" fill="#38BDF8">live Kimi</text>
+  <text x="36" y="382" class="mono" font-size="7" fill="#64748B">429/timeout</text>
+  <text x="36" y="394" class="mono" font-size="7" fill="#94A3B8">risk noted</text>
+  <rect x="180" y="340" width="940" height="54" rx="8" fill="#1E293B" stroke="#334155"/>
+  <rect x="180" y="344" width="18" height="20" rx="4" fill="url(#gPose)"/>
+  <rect x="198" y="344" width="10" height="20" rx="4" fill="url(#gStats)"/>
+  <!-- very long TTFT -->
+  <rect x="208" y="344" width="520" height="20" rx="4" fill="url(#gTTFT)" opacity="0.95"/>
+  <text x="468" y="358" text-anchor="middle" class="mono" font-size="7" fill="#0F172A" font-weight="700">TTFT 4.3 — 8.9 s  (2 / 16 live calls, 2026-11-22)</text>
+  <!-- stream tiny -->
+  <rect x="728" y="344" width="10" height="20" rx="4" fill="url(#gStream)"/>
+  <!-- speech maybe never -->
+  <rect x="738" y="344" width="60" height="20" rx="4" fill="#1E293B" stroke="#EF4444" stroke-dasharray="4 3"/>
+  <text x="768" y="358" text-anchor="middle" class="mono" font-size="6" fill="#FCA5A5">misses deadline</text>
+  <!-- deadline well before TTFT ends -->
+  <line x1="700" y1="340" x2="700" y2="394" stroke="#EF4444" stroke-width="1.6" stroke-dasharray="5 3"/>
+  <text x="700" y="412" text-anchor="middle" class="mono" font-size="7" fill="#FCA5A5">deadline</text>
+  <text x="468" y="384" text-anchor="middle" class="mono" font-size="7" fill="#F59E0B">14 / 16 failed (429, timeout) — not demo-ready</text>
+</g>
+
+<!-- Metrics row -->
+<g>
+  <rect x="36" y="432" width="1084" height="1.2" fill="#334155" opacity="0.6"/>
+  <!-- Measured numbers block -->
+  <rect x="36" y="446" width="360" height="92" rx="10" fill="#1E293B" stroke="#334155"/>
+  <text x="54" y="466" class="label" font-size="10" font-weight="700" fill="#22C55E" letter-spacing="0.06em">MEASURED — MOCK (n=10)</text>
+  <text x="54" y="484" class="mono" font-size="8" fill="#F1F5F9">TTFT median 30.5 ms · worst 58.2 ms</text>
+  <text x="54" y="498" class="mono" font-size="8" fill="#F1F5F9">total median 88.6 ms · worst 140.2 ms</text>
+  <text x="54" y="512" class="mono" font-size="8" fill="#94A3B8">tok/s median 111.7 · worst 64.2 (min)</text>
+  <text x="54" y="528" class="mono" font-size="7" fill="#64748B">ceil(chars/4) estimate — not tokenizer</text>
+
+  <rect x="420" y="446" width="360" height="92" rx="10" fill="#1E293B" stroke="#334155"/>
+  <text x="438" y="466" class="label" font-size="10" font-weight="700" fill="#38BDF8" letter-spacing="0.06em">MEASURED — LIVE KIMI</text>
+  <text x="438" y="484" class="mono" font-size="8" fill="#7DD3FC">TTFT 4372 ms &amp; 8876 ms (2 successes)</text>
+  <text x="438" y="498" class="mono" font-size="8" fill="#F1F5F9">total 4375 / 8885 ms · tok/s 2.7 / 1.0</text>
+  <text x="438" y="512" class="mono" font-size="8" fill="#FCA5A5">14 failed · 429 RateLimit + timeout</text>
+  <text x="438" y="528" class="mono" font-size="7" fill="#64748B">model: moonshotai-kimi-k3.1-pro-trial</text>
+
+  <rect x="804" y="446" width="316" height="92" rx="10" fill="#1E293B" stroke="#F59E0B" stroke-opacity="0.5"/>
+  <text x="822" y="466" class="label" font-size="10" font-weight="700" fill="#F59E0B" letter-spacing="0.06em">BUDGET &amp; CLOCKS</text>
+  <text x="822" y="484" class="mono" font-size="8" fill="#F1F5F9">frame_to_ttft starts at rep frame</text>
+  <text x="822" y="498" class="mono" font-size="8" fill="#F1F5F9">pose on frame thread (by design)</text>
+  <text x="822" y="512" class="mono" font-size="8" fill="#94A3B8">cue ≤ 10 words · speech drops if stale</text>
+  <text x="822" y="528" class="mono" font-size="7" fill="#64748B">deadline = next rep (~1–2 s) [PLACEHOLDER cadence]</text>
+</g>
+
+<!-- Callout -->
+<g>
+  <rect x="36" y="562" width="1084" height="64" rx="10" fill="#1E293B" stroke="#22C55E" stroke-opacity="0.35"/>
+  <text x="54" y="584" class="label" font-size="10" font-weight="700" fill="#F1F5F9">How to read it</text>
+  <text x="54" y="600" class="mono" font-size="8" fill="#94A3B8">Pose + stats are ~30–50 ms on the frame thread. Every rep enqueues one CueRequestAsync; the slot supersedes, the stream cancels on timeout.</text>
+  <text x="54" y="614" class="mono" font-size="8" fill="#94A3B8">TTFT + streaming dominate. Mock clears the deadline easily; live Kimi does not — demo choice is mock with honest numbers.</text>
+</g>
+
+<!-- Footer -->
+<text x="36" y="650" class="mono" font-size="7" fill="#475569">* Per-frame pose measured synthetic 640×480: mean 32.4 ms (0 detections). Mock TTFT/total from smoke_llm_latency.py 2026-11-22. Live numbers from 16 real streams — no placeholders. Placeholders marked [PLACEHOLDER].</text>
+<text x="36" y="664" class="mono" font-size="7" fill="#475569">No invented numbers. Token counts are ceil(chars/4) estimates. For tok/s, worst = min, not max.</text>
+<text x="1164" y="664" text-anchor="end" class="mono" font-size="7" fill="#475569">RepCoach 0.0.1 · docs/assets/timeline.svg</text>
+</svg>
