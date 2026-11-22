@@ -356,3 +356,76 @@ but it is not demo-ready: latency is far above the product budget and the trial
 model rate-limits aggressively. Do not present mock numbers as live results.
 Real squat-clip counting accuracy and real TTS audibility are still unmeasured.
 
+
+## 2026-11-22T16:30:00Z — Demo director: honest split-screen vs simulated delay
+
+**Goal.** Same squat set replayed side-by-side: left = real pipeline, right =
+artificially delayed baseline. Viewers see cue land mid-set vs after rep.
+Rules: delayed side labeled ``SIMULATED +Nms delay (not a real provider)`` on
+screen and post text, N is ``--delay-ms`` param. Only real side shows real
+latency numbers taken from ``logs/session-*.jsonl`` ``llm_call`` records. No
+fabrication — numbers trace via ``repcoach/compare.py:load_real_latency_stats``.
+
+**Files owned.** ``repcoach/compare.py`` (pairing, labels, log stats, timeline
+positions), ``scripts/make_demo.py`` (CLI ``--clip --delay-ms --out`` with
+synthetic fallback, split-screen, timeline strip, 2-sec final card), 
+``docs/DEMO_SCRIPT.md`` (20-sec X shot list: sloppy rep->instant callout->
+corrected rep, captions, VO, angle/lighting).
+
+**Implementation.**
+- ``compare.py``: ``CueEvent``/``ComparePair``, ``simulated_label()`` /
+``real_label()``, ``delay_cue()`` (+Nms to ttft/total/frame_to_ttft, mode
+simulated), ``build_compare_pairs()``, ``load_real_latency_stats()`` (median
+TTFT/total/tok_s over successful llm_call with cue+ttft>0, mode=majority of
+mock vs live records, date from newest log filename, source string for trace),
+``timeline_positions()`` for strip rendering. Windows+Pi: stdlib + cv2 only.
+- ``make_demo.py``: reads ``--clip`` via ``cv2.VideoCapture`` or falls back to
+90 synthetic 640x480 frames (gradient + moving bar simulating squat depth) so
+headless CI passes without a real clip. Replays same frames to both sides.
+Runs ``RepSession`` + ``SyntheticPose`` + ``MockLLMClient`` with
+``perf_counter`` to measure real TTFT/total per rep (deterministic, offline).
+Builds delayed events via ``compare.delay_cue``. Loads honest stats from logs
+via ``compare.load_real_latency_stats`` (no fabrication). Renders split-screen
+1280x544 @30 FPS: per-side headers (left ``REAL MOCK TTFT Xms n=Y DATE``,
+right ``SIMULATED +Nms delay (not a real provider)``), center divider, cue
+boxes (green left vs orange delayed right), bottom ``TIMELINE_H=36`` strip
+(white rep ticks, green real cue dots, orange simulated dots, yellow playhead),
+and 2-sec ``_draw_final_frame`` with left real box (median TTFT/total/tok_s,
+n/mode/date/source) and right simulated box. VideoWriter ``mp4v`` (fallback
+``avc1``). Post text snippet printed with SIMULATED label.
+- ``DEMO_SCRIPT.md``: 20-sec table (0-3 hook, 3-7 sloppy rep, 7-10 real cue
+mid-set, 10-14 simulated cue late, 14-18 corrected rep, 18-20 payoff card) +
+timeline mapping (green before next white tick, orange after) + two caption
+options keeping SIMULATED label + capture guide (side-on hip height, 1.5-2m,
+720p30 horizontal, good light, 3-4 reps with one shallow then clean) + build
+steps and checklist (delay matches, SIMULATED on screen, median=n=date trace to
+logs, identical frames).
+
+**Verification.**
+- ``.\\.tools\\python\\python.exe -m pytest -q`` -> 45 passed (unchanged).
+- ``.\\.tools\\python\\python.exe scripts/make_demo.py --delay-ms 2500 --out demo.mp4`` ->
+``Demo: 90 frames, 1 real cues, 1 pairs, delay 2500ms`` ``Left header: REAL MOCK
+TTFT 30ms n=39 2026-11-22`` ``Right header: SIMULATED +2500ms delay (not a real
+provider)`` ``Real stats: median_ttft=30.4ms n=39 mode=mock date=2026-11-22``
+``Demo written: demo.mp4 (1280x544 @ 30 FPS, 90+60 frames)``. ``cv2.VideoCapture``
+confirms 150 frames, 1280x544, 30 FPS. Honest stats trace to 39 successful
+llm_call records in logs/ (mock 30ms median). Live 4.4/8.9s numbers are not used
+as demo median because mode=majority mock — live is documented as not demo-ready.
+- Synthetic fallback exercised so isolated Windows runners without clip still
+produce valid mp4. With real ``clip.mp4`` the same code replays that clip
+identically to both sides.
+
+**Honesty note.** Right side never shows a latency number; N is the injected
+delay, not a provider measurement. Final card and stdout both state
+``SIMULATED +Nms delay (not a real provider)`` and ``Same input replayed to
+both sides``. Real median pinned to logs, date 2026-11-22.
+
+**Pi portability.** No Windows-only APIs; ``compare.py`` has no cv2 dep, 
+``make_demo.py`` uses cv2/numpy which are in ``requirements.txt`` for Pi as
+well. Contract unchanged.
+
+**Not committed.** ``demo.mp4`` is gitignored via ``*.mp4`` as intended (video
+not in repo, per AGENTS.md: no video committed without explicit authorize);
+generation is verified locally, not committed. ``--clip clip.mp4`` similarly
+gitignored.
+
