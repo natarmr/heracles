@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .capture import Capture
+from .coach import local_faults
 from .contract import CueState, HudState, Joints, Landmark, LastRep, LatencyState, RepState, SessionInfo
 from .llm import LLMClient
 from .metrics import SessionLogger
@@ -65,6 +66,10 @@ class SessionRunner:
         self.latest_state = latest_state
         self.latest_cue = ""
         self.latest_metrics = CueResult(0, 0, 0)
+        self._latest_alerts: list[str] = []
+        self._alert_file: Path | None = None
+        self._alert_events: list[dict] = []
+        self._alert_hold = 0
         self._fps = 0.0
         self.frames_read = 0
         self.processed_frames = 0
@@ -75,6 +80,13 @@ class SessionRunner:
         if self.record_state_path is not None:
             self.record_state_path.parent.mkdir(parents=True, exist_ok=True)
             self.record_state_path.write_text("", encoding="utf-8")
+        try:
+            takes_dir = Path("takes")
+            takes_dir.mkdir(parents=True, exist_ok=True)
+            self._alert_file = takes_dir / f"take_{self.logger.session_id}.alerts.jsonl"
+            self._alert_file.write_text("", encoding="utf-8")
+        except Exception:
+            self._alert_file = None
 
     def run(self) -> dict:
         """Process frames until end-of-source, frame cap or injected stop.
@@ -104,6 +116,38 @@ class SessionRunner:
                     landmarks, timestamp_ms=timestamp_ms
                 )
                 self.processed_frames += 1
+                # local fault alerts (no LLM, immediate)
+                try:
+                    tl = None
+                    if getattr(result, 'angles', None) and isinstance(result.angles, dict):
+                        tl = result.angles.get('torso_lean_deg')
+                    fl = local_faults(result.angles if getattr(result, 'angles', None) else {}, torso_lean_deg=tl, rep_event=None)
+                    rep_faults: list[str] = []
+                    if getattr(result, 'rep', None) is not None:
+                        rep_faults = local_faults(result.angles, torso_lean_deg=tl, rep_event=result.rep)
+                        rep_faults = [f for f in rep_faults if 'shallow' in f or 'tempo' in f]
+                    alerts = list(dict.fromkeys(fl + rep_faults))
+                    if alerts:
+                        self._latest_alerts = alerts
+                        self._alert_hold = 36
+                    else:
+                        if getattr(self, '_alert_hold', 0) > 0:
+                            self._alert_hold -= 1
+                            if self._alert_hold == 0:
+                                self._latest_alerts = []
+                    if alerts:
+                        for a in alerts:
+                            evt = {"type": "alert", "frame_idx": self.frames_read, "timestamp_ms": timestamp_ms, "alert": a, "angles": dict(result.angles) if result.angles else {}, "rep_index": getattr(result.rep, 'rep_index', None) if getattr(result, 'rep', None) else None}
+                            self.logger.log_event("alert", frame_idx=self.frames_read, timestamp_ms=timestamp_ms, alert=a, angles=dict(result.angles) if result.angles else {}, rep_index=evt["rep_index"])
+                            self._alert_events.append(evt)
+                            if self._alert_file is not None:
+                                try:
+                                    with self._alert_file.open("a", encoding="utf-8") as fh:
+                                        fh.write(json.dumps(evt, sort_keys=True) + "\n")
+                                except Exception:
+                                    pass
+                except Exception:
+                    pass
                 if result.rep is not None:
                     self.logger.log_rep(
                         result.rep.rep_index,
@@ -120,19 +164,25 @@ class SessionRunner:
                 if result.cue_request is not None:
                     self.pipeline.submit(result.cue_request)
                 self._consume_events(self.pipeline.drain())
-                self._publish_hud_state(landmarks, result)
+                hud_state = self._publish_hud_state(landmarks, result)
 
                 elapsed = max(time.perf_counter() - wall_started, 1e-9)
                 self._fps = self.frames_read / elapsed
-                rendered = self.hud.render(
-                    frame,
-                    rep_count=self.session.rep_count,
-                    ttft_ms=self.latest_metrics.ttft_ms,
-                    latency_ms=self.latest_metrics.generation_ms,
-                    tokens_per_sec=self.latest_metrics.tokens_per_sec,
-                    cue=self.latest_cue,
-                    fps=self._fps,
-                )
+                try:
+                    if hud_state is not None:
+                        rendered = self.hud.render(frame, hud_state)
+                    else:
+                        rendered = self.hud.render(
+                            frame,
+                            rep_count=self.session.rep_count,
+                            ttft_ms=self.latest_metrics.ttft_ms,
+                            latency_ms=self.latest_metrics.generation_ms,
+                            tokens_per_sec=self.latest_metrics.tokens_per_sec,
+                            cue=self.latest_cue,
+                            fps=self._fps,
+                        )
+                except Exception:
+                    rendered = frame
                 if self.display is not None and self.display(rendered) is False:
                     self.stop_reason = "display_closed"
                     break
@@ -228,7 +278,7 @@ class SessionRunner:
                     ),
                 )
 
-    def _publish_hud_state(self, landmarks: Any | None, result: Any) -> None:
+    def _publish_hud_state(self, landmarks: Any | None, result: Any) -> Any | None:
         """Build HudState for this frame and publish to thread-safe holder + JSONL."""
         try:
             t = time.perf_counter() - self._wall_started
@@ -303,6 +353,11 @@ class SessionRunner:
             except Exception:
                 pass
             state = HudState(t=round(t,3), frame_idx=self.frames_read, fps=float(fps), session=session_info, landmarks=lm_list, joints=joints, rep=rep_state, cue=cue_state, latency=latency)
+            try:
+                alerts = list(getattr(self, '_latest_alerts', []) or [])
+                object.__setattr__(state, 'alerts', alerts)
+            except Exception:
+                pass
             if self.latest_state is not None:
                 try:
                     self.latest_state.set(state)
@@ -310,14 +365,20 @@ class SessionRunner:
                     pass
             if self.record_state_path is not None:
                 try:
-                    line = json.dumps(asdict(state), sort_keys=True)
+                    d = asdict(state)
+                    try:
+                        d['alerts'] = list(getattr(state, 'alerts', []))
+                    except Exception:
+                        d['alerts'] = []
+                    line = json.dumps(d, sort_keys=True)
                     with self.record_state_path.open("a", encoding="utf-8") as fh:
                         fh.write(line + "\n")
                 except Exception:
                     pass
             self._hud_state_count += 1
+            return state
         except Exception:
-            pass
+            return None
 
     @staticmethod
     def _cleanup_error(existing: str, exc: Exception) -> str:
@@ -326,7 +387,7 @@ class SessionRunner:
 
     def summary(self) -> dict:
         """Return JSON-serializable, secret-free session facts."""
-        return {
+        base = {
             "session_id": self.logger.session_id,
             "log_path": str(self.logger.path),
             "frames_read": self.frames_read,
@@ -337,3 +398,11 @@ class SessionRunner:
             "speech_count": sum(1 for item in self.speech_results if not item.error and not item.cancelled),
             "speech_errors": sum(1 for item in self.speech_results if item.error),
         }
+        try:
+            base["alert_count"] = len(getattr(self, '_alert_events', []))
+            if getattr(self, '_alert_file', None) is not None:
+                base["alerts_path"] = str(self._alert_file)
+            base["degraded"] = bool(self.latest_metrics.error)
+        except Exception:
+            pass
+        return base

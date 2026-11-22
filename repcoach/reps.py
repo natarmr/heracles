@@ -14,8 +14,10 @@ Per-rep outputs: bottom angle, standing baseline, depth (degrees of knee
 flexion), tempo (seconds from descent start to ascent exit), drift versus the
 rolling median depth of earlier reps, and a validity flag.
 
-TODO(impl): add per-side validation (knee valgus / asymmetry) and a
-"partial rep" event for the coach to speak about.
+Local fault note: shallow depth is depth < min_depth_deg (45 deg by default);
+forward lean is torso_lean_deg > 30 deg (see angles._torso_lean_deg) —
+both evaluated without LLM so HUD shows them same-frame even when Kimi is down.
+TODO(impl): add per-side valgus/asymmetry.
 """
 
 from __future__ import annotations

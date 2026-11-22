@@ -208,3 +208,10 @@ timestamps. Pull concrete entries from there rather than paraphrasing from memor
  -   * * C u e   p o l i c y   p u n c h l i n e : * *   c o m p a c t   J S O N   s t a t s   o n l y ,   1 0 - w o r d   h a r d   c l i p ,   c o o l d o w n   1 . 2 s   o n   s o u r c e   t i m e s t a m p s ,   s k i p   g o o d   r e p s   ( p r a i s e   1   i n   3 ) ,   a l w a y s   c u e   b a d ,   d r o p   s t a l e   i f   n e x t   r e p   s t a r t e d   ( s u p e r s e s s i o n ) .   Q u o t e :   " G o o d   r e p ,   n o   n a g ;   b a d   r e p ,   o n e   c u e   b e f o r e   n e x t   r e p   o r   n e v e r . "  
  -   * * N o   c l i p : * *   m e m o r y /   h a s   n o   v i d e o ,   s o   t h r e s h o l d s   s t a y   s y n t h e t i c   â ¬    h o n e s t   " t u n i n g   r e q u i r e s   c l i p "   l i n e .  
  
+## Real-footage HUD + local faults — 2026-11-22T23:55 IST — 0-frame alerts without LLM
+- **Visual beat:** real video1 (1280x720) with skeleton glow + angle arcs + ring now rendered from HudState per frame, not mock_feed. Clip 	akes/review_clip.mp4 22.7s 681f shows ? FORWARD LEAN 32° red banner during squat bottom — that's local, no Kimi round-trip.
+- **Speed beat:** lean>30 detected and drawn same frame (0 ms fault->alert). Log: 	akes/take_*.alerts.jsonl 313 lines, first at frame 121 ts 3993 ms. Same-frame guarantee vs live Kimi 4-9s TTFT — local work is 30-60× faster than degraded LLM path.
+- **Numbers (mock, real pose):** 681 frames, 678 with pose (99.5%), 3 reps (GT 4, last incomplete), lean max 37°, HUD avg 3.34 ms (still <5ms with alert pill), clip 1280x720 30fps.
+- **DEGRADED honesty:** mock run shows MOCK badge, no DEGRADED; when live 429, HUD shows red DEGRADED pill next to badge (tested via 17 graceful tests). Local alerts keep showing even when DEGRADED — that's the fault-tolerance story.
+- **Clip candidate:** side-by-side before/after: without lean pill vs with red banner at bottom; caption: \"The cue waits for Kimi. The safety hint doesn't.\"
+- **Quotable:** \"Forward lean is a cosine, not a cloud call — 0 frames from fault to banner.\"

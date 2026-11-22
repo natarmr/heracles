@@ -12,6 +12,36 @@ from dataclasses import asdict, dataclass
 
 from .config import Settings
 
+LEAN_THRESHOLD_DEG = 30.0
+DEPTH_THRESHOLD_DEG = 45.0
+
+
+def local_faults(
+    angles: dict[str, float] | None,
+    torso_lean_deg: float | None = None,
+    rep_event=None,
+) -> list[str]:
+    """Return immediate local fault strings (no LLM)."""
+    faults: list[str] = []
+    if torso_lean_deg is not None and torso_lean_deg > LEAN_THRESHOLD_DEG:
+        faults.append(f"forward lean {torso_lean_deg:.0f}°")
+    elif angles is not None and angles.get("torso_lean_deg") is not None:
+        tl = float(angles["torso_lean_deg"])
+        if tl > LEAN_THRESHOLD_DEG:
+            faults.append(f"forward lean {tl:.0f}°")
+    if rep_event is not None:
+        try:
+            depth = float(getattr(rep_event, "depth_deg", 0))
+            valid = bool(getattr(rep_event, "valid", True))
+            if not valid or depth < DEPTH_THRESHOLD_DEG:
+                faults.append(f"shallow depth {depth:.0f}°")
+            tempo = float(getattr(rep_event, "tempo_s", 0) or 0)
+            if tempo and tempo < 0.8:
+                faults.append(f"fast tempo {tempo:.1f}s")
+        except Exception:
+            pass
+    return faults
+
 
 @dataclass(frozen=True)
 class FeaturePack:

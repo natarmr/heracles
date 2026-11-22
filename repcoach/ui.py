@@ -124,6 +124,7 @@ class HUD:
                 # joints angles
                 knee_angle = getattr(joints, "knee_angle", None) if joints else None
                 hip_angle = getattr(joints, "hip_angle", None) if joints else None
+                torso_lean = getattr(joints, "torso_lean_deg", None) if joints else None
                 # cue
                 cue_text = c.text if c else ""
                 cue_st = c.state if c else "idle"
@@ -137,6 +138,9 @@ class HUD:
                 t = getattr(hud_state, "t", 0.0)
                 last_rep = rep.last if rep and rep.last else None
                 tempo_s = last_rep.tempo_s if last_rep else None
+                alerts = getattr(hud_state, "alerts", None)
+                if alerts is None:
+                    alerts = []
                 # degraded: explicit flag or n_calls vs failures heuristic
                 deg = False
                 try:
@@ -164,6 +168,7 @@ class HUD:
                     "landmarks": landmarks,
                     "knee_angle": knee_angle,
                     "hip_angle": hip_angle,
+                    "torso_lean_deg": torso_lean,
                     "rep_count": rep_cnt,
                     "phase": phase,
                     "form_score": form_score,
@@ -178,6 +183,7 @@ class HUD:
                     "last_rep": last_rep,
                     "frame_idx": getattr(hud_state, "frame_idx", 0),
                     "degraded": deg,
+                    "alerts": list(alerts) if isinstance(alerts, (list, tuple)) else [],
                 }
             except Exception:
                 pass
@@ -187,6 +193,7 @@ class HUD:
             "landmarks": [],
             "knee_angle": None,
             "hip_angle": None,
+            "torso_lean_deg": None,
             "rep_count": rep_count if rep_count is not None else 0,
             "phase": "standing",
             "form_score": None,
@@ -201,6 +208,7 @@ class HUD:
             "last_rep": None,
             "frame_idx": 0,
             "degraded": is_degraded,
+            "alerts": [],
         }
 
     # ------------------------------------------------------------------
@@ -263,6 +271,11 @@ class HUD:
 
         # --- rep counter + form ring ---
         self._draw_rep_counter(frame, rep_count, form_score, s["phase"], sc, now)
+
+        # --- local fault alerts (immediate, no LLM) ---
+        alerts = s.get("alerts") or []
+        if alerts:
+            self._draw_alerts(frame, alerts, sc)
 
         # --- cue caption ---
         self._draw_cue(frame, cue_text, s["cue_state"], sc, now)
@@ -652,6 +665,29 @@ class HUD:
         fs = 0.28 * sc
         (tw, _), _ = cv2.getTextSize(txt, cv2.FONT_HERSHEY_SIMPLEX, fs, 1)
         cv2.putText(frame, txt, (w - tw - int(8 * sc), int(14 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fs, col, 1, cv2.LINE_AA)
+
+    def _draw_alerts(self, frame, alerts: list[str], sc: float):
+        import cv2
+        h, w = frame.shape[:2]
+        txt = "  \u2022  ".join(str(a)[:28] for a in alerts[:2])
+        if not txt:
+            return
+        txt = "\u26A0 " + txt.upper()
+        fs = 0.40 * sc
+        th = max(1, int(1.4 * sc))
+        (tw, th2), _ = cv2.getTextSize(txt, cv2.FONT_HERSHEY_SIMPLEX, fs, th)
+        pad_x, pad_y = int(10 * sc), int(6 * sc)
+        pill_w = tw + pad_x * 2
+        pill_h = th2 + pad_y * 2
+        x0 = (w - pill_w) // 2
+        y0 = int(14 * sc)
+        card_bottom = int(12 * sc) + int(96 * sc)
+        if y0 < card_bottom + int(6 * sc) and pill_w > w - 200 * sc:
+            y0 = card_bottom + int(6 * sc)
+        y0 = max(int(8 * sc), min(h - pill_h - int(40 * sc), y0))
+        cv2.rectangle(frame, (x0, y0), (x0 + pill_w, y0 + pill_h), THEME.danger, -1, cv2.LINE_AA)
+        cv2.rectangle(frame, (x0, y0), (x0 + pill_w, y0 + pill_h), (255, 255, 255), max(1, int(1.2 * sc)), cv2.LINE_AA)
+        cv2.putText(frame, txt, (x0 + pad_x, y0 + pill_h - pad_y - 2), cv2.FONT_HERSHEY_SIMPLEX, fs, (255, 255, 255), th, cv2.LINE_AA)
 
     def _draw_no_person(self, frame, sc: float):
         import cv2
