@@ -133,28 +133,28 @@ Method: read `AGENTS.md`, `docs/HANDOFF.md` (feat/m8 stale), `README.md`, `site/
 
 ## Fixes applied (BLOCKING only, small commits)
 
-*No auto-fix applied in this review turn — fixes below require small separate commits as requested. This section will be updated after you confirm to fix.*
+Applied on `feat/m10` after audit, tests `110 passed` before each commit, no style rewrite:
 
-- B1: untrack `logs/kimi_probe.jsonl` (keep file locally, `git rm --cached`, add to `.gitignore` exception note already covers `logs/` — ensure `logs/kimi_probe.jsonl` is not re-added; keep data in `site/data/latency.json` as the public artifact)
-- B2: `README.md:8,148` + `site/index.html:294` 45→110, plus `README:Tests` code comment
-- B3: `README.md: latency table` add row `Live Kimi probe 2026-11-22T23:10Z ... 4426/4470`
-- B4: `docs/assets/timeline.svg` bottom box add probe line
-- B6 path: `README.md` make `cd D:\Code\workoutgrader` → `cd workoutgrader` or `cd <repo>`
+- **B1 (64d8802):** `git rm --cached logs/kimi_probe.jsonl` — respects `.gitignore:logs/`; file stays locally (`logs/kimi_probe.jsonl` redacted, not re-added), public artifact remains `site/data/latency.json` probe. `git check-ignore` confirms `logs/`.
+- **B2 (60c271f):** `README.md:8` 45→110, `README.md:148` tests line + `README.md:191` pytest comment 79→110 detail, `site/index.html:294` 45→110 pill. Verified `pytest -q` 110.
+- **B3 (035ed40):** `README.md:105-106` added row `Live Kimi probe 2026-11-22T23:10Z ... 4426/4470 / 2.5` so README now matches `site/data/latency.json:live.probe` and blog table.
+- **B4 (ab1661b):** `docs/assets/timeline.svg` live box updated from `2 successes` to `2/16 + probe 4426 ms` (TTFT 4372 & 8876 + probe, total 3, status still 30–60× mock).
+- **Privacy path (6430678):** `README.md:39` `cd D:\Code\workoutgrader` → `cd workoutgrader   # your local clone path` — no absolute local path in public docs.
 
-Do not rewrite style/structure.
+PNG for timeline not regenerated (hand-authored SVG; PNG export via Pillow would be `docs/assets/__generate_pngs.py` if present) — SVG is source of truth.
 
 ---
 
-## Go / no-go per asset
+## Go / no-go per asset (after BLOCKING fixes on feat/m10)
 
 | Asset | Verdict |
 |-------|---------|
-| `README.md` | **NO-GO** until B2+B3 fixed (numbers must match 110 + probe) |
-| `site/index.html` + `site/data/latency.json` | **NO-GO** until B2 pill fixed; otherwise **GO** (pending fallback works, no broken links) |
-| `docs/blog/post.md` + `OUTLINE.md` | **GO** with SHOULD-FIX to trim TL;DR |
+| `README.md` | **GO** — B2+B3 fixed (110 tests, probe row), path generic |
+| `site/index.html` + `site/data/latency.json` | **GO** — B2 pill fixed 110, `latency.json` probe present, pending fallback works |
+| `docs/blog/post.md` + `OUTLINE.md` | **GO** — honest, mock MOCK / live LIVE labeled, [CHECK]s listed |
 | `docs/social/*` | **GO** — honest, SIMULATED kept, no engagement tricks; verify subreddit rules yourself |
-| `docs/assets/*` | **GO** with B4 SHOULD-BLOCKING to sync timeline |
-| Demo video notes/captions (`docs/DEMO_SCRIPT.md`, `captions.md`) | **GO** — local vs AI coach labeled, no mock-as-live; actual `takes/review_clip.mp4` not inspected visually — owner must verify frames have no terminals/paths |
+| `docs/assets/*` | **GO** — B4 fixed, SVG source of truth (PNG will be regenerated from SVG if needed) |
+| Demo video notes/captions (`docs/DEMO_SCRIPT.md`, `captions.md`) | **GO** — local vs AI coach labeled, no mock-as-live; actual `takes/review_clip.mp4` still local-only — owner must verify frames have no terminals/paths |
 
 ## Things only you can verify
 
@@ -168,4 +168,4 @@ Do not rewrite style/structure.
 
 ---
 
-*Reviewer on `feat/m10` 321f996, 110 tests. Append `DEVLOG` entry for this audit after fixes, then STOP.*
+*Reviewer on `feat/m10` 321f996 → 6430678 after fixes, 110 tests. DEVLOG entry `2026-11-23T00:30Z` appended, then STOP.*

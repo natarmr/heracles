@@ -768,3 +768,8 @@ otes adds burst disclaimer.
 - Real TTS audibility — still --speaker null only.
 - Threshold generalization (38 deg) — one good clip only; other bodies/angles may differ.
 
+
+## 2026-11-23T00:30:00+05:30 â€” M10 audit (reviewer) â€” BLOCKING fixes
+
+Reviewer on feat/m10 (321f996, 110 tests, git status clean except ignored). Checked 10 items: numbers traced to logs/*.jsonl + kimi_probe.jsonl (redacted), labels LIVE/MOCK/SIMULATED/DEGRADED present, no mock-as-live, no medical claims, OpenClaw skill at openclaw/skills/repcoach/ honest (direct curl transcript), no videos/ in public assets, SVG no secrets, architecture matches code, site a11y ok, social drafts no vote-asking. Found B1 logs/kimi_probe.jsonl tracked despite .gitignore logs/ (B1), README/site 45 tests stale vs 110 (B2), README latency missing probe 4426 ms (B3), timeline 2 successes only (B4), README absolute path D:\\Code\\workoutgrader (privacy). Fixed in small commits: 64d8802 untrack logs/kimi_probe.jsonl, 60c271f 45->110, 035ed40 probe row, ab1661b timeline probe, 6430678 path generic. Tests 110 passed before each commit. Audit at docs/M10_AUDIT.md with PASS/FAIL per item, go/no-go after fixes: all GO. Only you can verify: video frames visually, subreddit rules, font licenses, demo build tag, TTS audibility, threshold generalization.
+
