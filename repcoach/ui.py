@@ -39,8 +39,9 @@ def _clamp01(v: float) -> float:
 class HUD:
     """Overlay for a BGR frame. Supports HudState or legacy kwargs."""
 
-    def __init__(self, enabled: bool = True) -> None:
+    def __init__(self, enabled: bool = True, demo: bool = False) -> None:
         self.enabled = enabled
+        self.demo = demo
         # animation / history state
         self._last_rep_count: int = 0
         self._flash_until: float = 0.0
@@ -70,6 +71,7 @@ class HUD:
         cue_state: str | None = None,
         mode: str | None = None,
         degraded: bool | None = None,
+        demo: bool | None = None,
     ) -> Any:
         """Draw HUD onto frame.
 
@@ -86,9 +88,11 @@ class HUD:
             return frame
 
         # Normalize inputs
+        use_demo = demo if demo is not None else self.demo
         state = self._normalize_state(
             hud_state, rep_count, ttft_ms, latency_ms, tokens_per_sec, cue, fps, cue_state, mode, degraded
         )
+        state["demo"] = bool(use_demo)
         out = self._render_frame(frame, state)
         self._last_render_ms = (time.perf_counter() - t0) * 1000.0
         self._frame_times.append(self._last_render_ms)
@@ -248,6 +252,7 @@ class HUD:
             self._cue_anim_t = now
         self._last_cue_text = cue_text
 
+        is_demo = bool(s.get("demo", False))
         # --- skeleton ---
         landmarks = s["landmarks"]
         has_person = bool(landmarks) and len(landmarks) == 33
@@ -275,19 +280,21 @@ class HUD:
         # --- local fault alerts (immediate, no LLM) ---
         alerts = s.get("alerts") or []
         if alerts:
-            self._draw_alerts(frame, alerts, sc)
+            self._draw_alerts(frame, alerts, sc, demo=is_demo)
 
-        # --- cue caption ---
-        self._draw_cue(frame, cue_text, s["cue_state"], sc, now)
+        # --- cue caption (LOCAL vs AI COACH in demo) ---
+        self._draw_cue(frame, cue_text, s["cue_state"], sc, now, demo=is_demo)
 
-        # --- latency strip (bottom) ---
-        self._draw_latency_strip(frame, s, sc)
+        # --- latency strip (bottom) — mode badge LIVE/MOCK/DEGRADED ---
+        self._draw_latency_strip(frame, s, sc, demo=is_demo)
 
-        # --- tempo sparkline (above latency strip, right side) ---
-        self._draw_tempo_sparkline(frame, sc)
+        # --- tempo sparkline (above latency strip, right side) — hidden in demo for clean HUD ---
+        if not is_demo:
+            self._draw_tempo_sparkline(frame, sc)
 
-        # --- top bar: fps + phase ---
-        self._draw_top_bar(frame, s, sc)
+        # --- top bar: fps + phase — hidden in demo for clean HUD ---
+        if not is_demo:
+            self._draw_top_bar(frame, s, sc)
 
         return frame
 
@@ -479,7 +486,24 @@ class HUD:
             phase_col = THEME.accent
         cv2.putText(frame, phase_txt, (rx, y0 + card_h - int(10 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fsp, phase_col, 1, cv2.LINE_AA)
 
-    def _draw_cue(self, frame, cue_text: str, cue_state: str, sc: float, now: float):
+    def _draw_demo_countdown(self, frame, number, sc: float):
+        import cv2
+        h, w = frame.shape[:2]
+        txt = str(number)
+        fs = 4.0 * sc
+        th = max(3, int(6 * sc))
+        (tw, th2), _ = cv2.getTextSize(txt, cv2.FONT_HERSHEY_SIMPLEX, fs, th)
+        x = (w - tw) // 2
+        y = (h + th2) // 2
+        cv2.putText(frame, txt, (x + 4, y + 4), cv2.FONT_HERSHEY_SIMPLEX, fs, (0, 0, 0), th + 2, cv2.LINE_AA)
+        cv2.putText(frame, txt, (x, y), cv2.FONT_HERSHEY_SIMPLEX, fs, (255, 255, 255), th, cv2.LINE_AA)
+        sub = "GET READY"
+        fs2 = 0.55 * sc
+        (tw2, _), _ = cv2.getTextSize(sub, cv2.FONT_HERSHEY_SIMPLEX, fs2, 2)
+        cv2.putText(frame, sub, ((w - tw2)//2, y + int(40*sc)), cv2.FONT_HERSHEY_SIMPLEX, fs2, (200, 210, 45), 2, cv2.LINE_AA)
+        return frame
+
+    def _draw_cue(self, frame, cue_text: str, cue_state: str, sc: float, now: float, demo: bool = False):
         import cv2
         h, w = frame.shape[:2]
         if cue_state == "idle" and not cue_text:
@@ -515,6 +539,9 @@ class HUD:
             fs -= 0.04 * sc
             (tw, th2), _ = cv2.getTextSize(display, cv2.FONT_HERSHEY_SIMPLEX, fs, th)
 
+        source_label = ""
+        if demo:
+            source_label = "AI COACH" if cue_text else ""
         # pill bg
         pad_x, pad_y = int(14 * sc), int(8 * sc)
         pill_w = tw + pad_x * 2
@@ -529,16 +556,15 @@ class HUD:
         col = (255, 255, 255) if cue_state != "pending" else THEME.text_secondary
         cv2.putText(frame, display, (x0 + pad_x, y0 + pill_h - pad_y - 2), cv2.FONT_HERSHEY_SIMPLEX, fs, col, th, cv2.LINE_AA)
 
-        # small "COACH" label above pill
-        lbl = "COACH"
+        lbl = source_label if (demo and source_label) else "COACH"
         fsl = 0.28 * sc
         (twl, _), _ = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, fsl, 1)
         cv2.putText(frame, lbl, (x0 + (pill_w - twl) // 2, y0 - int(6 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fsl, THEME.text_dim, 1, cv2.LINE_AA)
 
-    def _draw_latency_strip(self, frame, s, sc: float):
+    def _draw_latency_strip(self, frame, s, sc: float, demo: bool = False):
         import cv2
         h, w = frame.shape[:2]
-        strip_h = int(28 * sc)
+        strip_h = int(32 * sc) if demo else int(28 * sc)
         y0 = h - strip_h
         # bg — solid
         cv2.rectangle(frame, (0, y0), (w, h), THEME.bg_panel, -1)
@@ -551,8 +577,8 @@ class HUD:
             badge_col, badge_txt = THEME.badge_sim, "SIMULATED"
         else:
             badge_col, badge_txt = THEME.badge_mock, "MOCK"
-        # badge pill left
-        fs = 0.36 * sc
+        # badge pill left — larger in demo for visibility on video
+        fs = (0.42 * sc) if demo else 0.36 * sc
         th = 1
         (tw, th2), _ = cv2.getTextSize(badge_txt, cv2.FONT_HERSHEY_SIMPLEX, fs, th)
         pad = int(6 * sc)
@@ -666,13 +692,14 @@ class HUD:
         (tw, _), _ = cv2.getTextSize(txt, cv2.FONT_HERSHEY_SIMPLEX, fs, 1)
         cv2.putText(frame, txt, (w - tw - int(8 * sc), int(14 * sc)), cv2.FONT_HERSHEY_SIMPLEX, fs, col, 1, cv2.LINE_AA)
 
-    def _draw_alerts(self, frame, alerts: list[str], sc: float):
+    def _draw_alerts(self, frame, alerts: list[str], sc: float, demo: bool = False):
         import cv2
         h, w = frame.shape[:2]
         txt = "  \u2022  ".join(str(a)[:28] for a in alerts[:2])
         if not txt:
             return
-        txt = "\u26A0 " + txt.upper()
+        prefix = "LOCAL \u2022 " if demo else ""
+        txt = "\u26A0 " + prefix + txt.upper()
         fs = 0.40 * sc
         th = max(1, int(1.4 * sc))
         (tw, th2), _ = cv2.getTextSize(txt, cv2.FONT_HERSHEY_SIMPLEX, fs, th)

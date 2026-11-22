@@ -676,5 +676,30 @@ TODO (Gate 6 video1): keep regression as 3 counted vs 4 labeled (last rep incomp
 
 **Files added/changed (feat/m9 scope only):** `.gitignore` (takes/), `main.py` (--demo/--record-take), `repcoach/runner.py` (demo/countdown/video/source), `repcoach/ui.py` (demo countdown/LOCAL vs AI COACH/hide debug), `scripts/run_demo.ps1` (-Demo/-Live probe window), `scripts/review_takes.py` (new), `scripts/make_clip.py` (new), `docs/DEMO_SHOTLIST.md` (new), `docs/OPENCLAW_CLIP.md` (new), `docs/DEMO_RUNBOOK.md` (update).
 
+---
+
+## 2026-11-22T23:59:00+05:30 — Fix alert false positives: event-based, phase-gated, 0.6s hold (feat/m8)
+
+**Symptom reported.** Review clip showed red ONLY while STANDING and none at bottom — previous report that lean fired at bottom was backwards. Good-form clip (video1, 4 good reps side view) should show ZERO red. Regen file `takes/take_42cc71f61775.alerts.jsonl` had 313 single-frame alerts (one per frame where lean>30) and HUD held them 36 frames (~1.2s), so bottom-phase lean spilled into standing via hold.
+
+**Diagnosis (re-ran `main.py --source videos/video1.mp4 --llm mock --record-state states_full2.jsonl` with `REPCOACH_POSE_MODEL_PATH=models/pose_landmarker_lite.task`):**
+- `states_full2.jsonl` 681 states, 678 with pose (99.5%). Lean distribution: standing median 1.7° (min 0.0 max 32.3 in transition), bottom median 35.0° (min 3.3 max 37.1). Good squat bottom is 30-37°. Standing when knees>160 lean 0-2°.
+- Knee angle standing ~165-173°, bottom ~81-90°. Good-form clip depths 79.5/77.3/83.9 valid, tempo 0.96/1.21/4.36s. First lean>30 at frame 121 ts 3993 ms knee 112° lean 30.1° phase standing (descending not yet bottom), then frames 122-150 bottom lean 31-37° (e.g. f127 90.6°/34.9° phase bottom). So alerts were mostly bottom, NOT standing — but 36-frame hold kept red visible 36 frames after condition cleared, making it appear as red while standing (frames 151-186 show lean 29.8→0.2 but alert still held). Threshold 30° was too low: good bottom 35° already fired.
+- Torso-lean geometry checked: `angles._torso_lean_deg` uses shoulder midpoint -> hip midpoint vs vertical `arccos(dy/mag)` — 0 upright, ~35 forward. Print across one rep confirmed 0-1.7° standing, 5-29° descending, 30-37° bottom. Geometry correct; midpoint vs vertical is right for side view. Visible-side variant not needed (both shoulders overlap side-on, midpoint matches). No fix needed there, just threshold.
+
+**Fix (owned: `repcoach/coach.py`, `repcoach/runner.py`; `repcoach/angles.py` geometry verified, `repcoach/ui.py` unchanged layout):**
+- `repcoach/coach.py`: `LEAN_THRESHOLD_DEG 30→38`, add `LEAN_DELTA_THRESHOLD_DEG=35`, `LEAN_ABSOLUTE_THRESHOLD_DEG=38`, `LEAN_CONSECUTIVE_FRAMES=4`, `ALERT_HOLD_FRAMES=18` (0.6s @30fps), `ALERT_COOLDOWN_REPS=1`. New `lean_threshold(baseline)` = `max(baseline+35,38)` (baseline median of standing lean when knee>160, window 30, requires 10 samples). `local_faults(..., baseline_lean=None)` now uses `lean_threshold(baseline)`. Good bottom 37° <38 → no fire; bad 55° >38 → fires.
+- `repcoach/runner.py`: replaced per-frame 36-frame hold with event logic: baseline window `deque(30)`, `lean_consecutive` counter, require 4 consecutive frames where `phase=="bottom"` and lean>threshold, at most one event per rep (`lean_fired_rep` guard, `current_rep = session.rep_count+1`), active alerts list `[{text,hold,fault_type,rep_idx}]` hold 18, cleared when `phase=="standing"` (so lean red never spills) and when hold expires, cooldown per rep, `shallow` fires once per rep when `depth<45` at rep completion (tempo disabled for synthetic wall-clock tiny tempo). Events logged once via `logger.log_event(type=alert, phase, torso_lean_deg)` and to `takes/take_<id>.alerts.jsonl` with `phase`, `torso_lean_deg`, `knee_angle`. `_latest_alerts` now derived from active alerts only, so UI shows red only during relevant phase (forward lean at bottom/descending, shallow at bottom) for ≤0.6s.
+- `repcoach/ui.py`: no layout change; `_draw_alerts` already draws top-center red pill, now fed only event-based alerts (duration ≤18 frames, no standing spill). Overall clip layout approved — overlay/layout unchanged.
+
+**Verification:**
+- Re-ran video1: `$env:REPCOACH_POSE_MODEL_PATH="models/pose_landmarker_lite.task"; .\.tools\python\python.exe main.py --source videos/video1.mp4 --llm mock --record-state states_full2.jsonl` → `alert_count 0` (was 313), `frames_read 681 frames_with_pose 678 rep_count 3 status ok alert_count 0 alerts_path takes\take_982ec7082dbb.alerts.jsonl` (empty). `takes/take_982ec7082dbb.alerts.jsonl` size 0. Re-exported `scripts/render_review_clip.py` → `takes/review_clip.mp4` and `demo_hud_real.mp4` 681 frames 1280x720 @30fps 22.7s, zero red pill (good-form clip clean). Verified via `cv2.VideoCapture` 681/1280x720/30fps. Degraded 0 frames (mock).
+- Synthetic true-positive check: lean 55° for 10 frames during bottom with baseline 1° threshold 38 → exactly 1 event in bottom phase, `LEAN_CONSECUTIVE_FRAMES=4` satisfied once, second burst blocked by `lean_fired_rep`, cleared when phase→standing. Added `tests/test_alerts.py` (mock only): `test_video1_good_reps_zero_alert_events` (threshold 38, good 37 no fire, synthetic 0 events) and `test_bad_rep_fires_exactly_once_in_right_phase` (55° fires once, phase bottom, hold ≤18, cleared on standing). Both pass.
+- Full suite `\.tools\python\python.exe -m pytest -q` → **110 passed** (108+2 new) mock only, 0.6s hold, no live burst. HUD perf still <5ms (`ui_demo --bench` avg 3.9ms).
+
+**Honesty note:** video1 only proves no false alarms (zero events on 4 good reps, 3 counted because last ends at bottom). True positives verified on synthetic only (55° lean fires exactly once in right phase) until faulty reps are recorded. Clip re-exported as `takes/review_clip.mp4` / `demo_hud_real.mp4` 1280x720.
+
+**Commit:** on `feat/m8` (this entry). Keep mock only, 0.6s hold, no live burst. `.tools/python -m pytest -q` green.
+
 
 

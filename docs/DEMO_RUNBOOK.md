@@ -1,11 +1,11 @@
-# DEMO_RUNBOOK — Live demo with real camera + live Kimi (feat/m8)
+# DEMO_RUNBOOK — Live demo with real camera + live Kimi (feat/m9 -- demo recording tooling)
 
 > Copy-pasteable on Windows / PowerShell. Mock is the fallback; live Kimi is rate-limited (see TIMING.md) so keep live calls to a handful spaced as in step 7.
 > Secrets: never paste values into chat, never commit .env. Env var **names only** below.
 
 ## What you need
 
-- Repo on `feat/m8`, `.\.tools\python\python.exe` has deps, `models/pose_landmarker_lite.task` present, `videos/video1.mp4` for offline check, real camera for live
+- Repo on `feat/m9` (from `feat/m8`), `.\.tools\python\python.exe` has deps, `models/pose_landmarker_lite.task` present, `videos/video1.mp4` for offline check, real camera for live
 - Env: `REPCOACH_LLM_MODE`, `REPCOACH_LLM_BASE_URL`, `REPCOACH_LLM_MODEL`, `REPCOACH_LLM_API_KEY`, `REPCOACH_SERVER_TOKEN`, `REPCOACH_POSE_MODEL_PATH`
 - Two PowerShell terminals: **A = uvicorn (control server)** and **B = OpenClaw gateway/chat** — both must see `REPCOACH_SERVER_TOKEN` (they are separate processes)
 
@@ -93,7 +93,11 @@ powershell -ExecutionPolicy Bypass -File scripts/run_demo.ps1
 # options: -Mock, -Source camera, -Frames 120
 ```
 
-### HUD settings for recording
+### Demo recording mode (feat/m9)
+
+See docs/DEMO_SHOTLIST.md for 20-sec structure and docs/OPENCLAW_CLIP.md for 10-sec chat clip. Use --demo for clean HUD (no debug text, 3-2-1 countdown, LIVE/MOCK/DEGRADED badge, LOCAL vs AI COACH labels). Use --record-take N for takes/take_N.mp4 (1080p if supported else native) + .states.jsonl + .alerts.jsonl (takes/ gitignored). Review with scripts/review_takes.py and trim with scripts/make_clip.py (ffmpeg else opencv). For TTS audio, use OBS Window Capture or Game Bar Win+G recording the HUD window only with system audio -- takes/take_N.mp4 is HUD video only. Kimi window: run_demo.ps1 -Demo -Live checks logs/kimi_probe.jsonl recent 30m, prompts DEGRADED/off if stale, never mock as live.
+
+### HUD settings for recording (feat/m9 demo mode)
 
 - HUD is in `repcoach/ui.py` via `HudState` (mode badge `LIVE`/`MOCK`/`SIMULATED`, degraded pill when last LLM failed, <5 ms via `scripts/ui_demo.py --bench`)
 - Theme single-sourced at `repcoach/ui_theme.py` (accent, scale from window height — works 480p and 1080p)
@@ -111,9 +115,15 @@ powershell -ExecutionPolicy Bypass -File scripts/run_demo.ps1
 - [ ] `site/data/latency.json` shows `MOCK` 30.5 ms vs `LIVE` 4–9 s (not demo-ready) — page says “pending” if missing
 - [ ] `REPCOACH_SERVER_TOKEN` set in **both** terminals A and B (see above); test with `curl -H "Authorization: Bearer $env:REPCOACH_SERVER_TOKEN" http://127.0.0.1:8000/status` → 200, without header → 401
 - [ ] Server `create_app()` imports (preflight checks this)
-- [ ] `.\.tools\python\python.exe -m pytest -q` → 80 passed (on feat/m8)
+- [ ] `.\.tools\python\python.exe -m pytest -q` → 80 passed (on feat/m9 -- demo recording tooling)
 - [ ] `.\.tools\python\python.exe scripts/ui_demo.py --bench` → avg <5 ms
 - [ ] Disk space for `logs/*.jsonl` and `states.jsonl` + `videos/` not committed (`.gitignore` covers `*.mp4`, `.env`, `logs/`, `models/`)
 - [ ] No secrets in `logs/` (redacted) — run secrets scan (see Gate 8 report)
 
-Live API: keep to a handful of spaced single calls, only when asked. Mock is the honest demo path until Kimi rate-limit improves. See `docs/TIMING.md` for the per-rep budget and `docs/OPENCLAW_INTEGRATION.md` for the skill transcript.
+Live API: keep to a handful of spaced single calls, only when asked. Mock is the honest demo path until Kimi rate-limit improves. See `docs/TIMING.md` for the per-rep budget and `docs/OPENCLAW_INTEGRATION.md` for the skill transcript, `docs/DEMO_SHOTLIST.md` for the 20-sec story and `docs/OPENCLAW_CLIP.md` for the 10-sec chat clip.
+
+---
+
+## Takes workflow quick ref (feat/m9)
+
+preflight -> run_demo -Demo -Live -RecordTake N -> review_takes --take N -> (make_clip trim) -> caption with LOCAL vs AI COACH. Checklist: review_takes shows mode, DEGRADED periods, false-looking flags. Stills in takes/stills/ 1080p. takes/ gitignored.

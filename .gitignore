@@ -25,6 +25,8 @@ models/
 # Recorded / captured video
 recordings/
 captures/
+takes/
+takes
 *.mp4
 *.avi
 *.mov
