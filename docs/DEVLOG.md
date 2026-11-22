@@ -600,3 +600,23 @@ TODO (Gate 6 video1): keep regression as 3 counted vs 4 labeled (last rep incomp
 **Tests.** `tests/test_kimi_guard.py` (new, 11 tests, mock only, no live API): `test_is_kimi_model_case_insensitive`, `test_settings_defaults_are_kimi`, `test_env_example_defaults_are_kimi`, `test_live_refuses_non_kimi_model` (gpt-oss, qwen via `assert_kimi_guard` and `create_client`), `test_mock_exempt_even_with_non_kimi_model`, `test_live_kimi_model_allowed`, `test_diag_models_header_marked_diagnosis_only`, `test_no_product_default_uses_gpt_oss_or_qwen`, `test_cue_max_tokens_and_reasoning_defaults` (>=128, low), `test_empty_content_is_failure_with_clear_log`. Existing `test_empty_cue_is_error` and `test_empty_stream_is_an_error_not_a_spoken_empty_cue` still pass (`error=="empty_cue"`). Full suite `.\\.tools\\python\\python.exe -m pytest -q` → 108 passed (97+11).
 
 **Secrets.** No `.env` values printed; `Settings.safe_dict()` hides key; `extract_429_details` redacts body snippet; logs contain only `model:mock` or redacted errors.
+
+---
+
+## 2026-11-22T23:10:00+05:30 — Slow live Kimi watcher (feat/m8)
+
+**Goal.** One minimal streaming completion every 4-6 min randomized, using exact cue contract (SYSTEM_PROMPT + compact JSON FeaturePack prompt), log each attempt to `logs/kimi_probe.jsonl`, be loud on first success then collect at most 2 more successes 60s apart.
+
+**Files owned.** `scripts/kimi_probe.py` (only live probe, manual start), `logs/kimi_probe.jsonl` (created by probe, redacted). No other product file changed in this commit. Tests remain mock-only.
+
+**Probe.** `Settings.from_env()` live mode required — refuses mock/offline with exit 2 and never auto-runs. Uses `Coach(FeaturePack(rep=2, knee 95 hip 88 depth 82 tempo 2.1 drift -3)).build_prompt()` for the exact JSON shape, `SYSTEM_PROMPT` identical to `repcoach/llm.py`. Creates `OpenAI(base_url, api_key, timeout)` directly to enforce single streaming `chat.completions.create(stream=True, max_tokens=128, reasoning_effort="low")` with `TypeError` fallback (older SDK). Never more than one request at a time, never retry within an attempt, `KeyboardInterrupt` respected via `_interruptible_sleep`.
+
+**max_tokens/reasoning defaults why.** `MAX_TOKENS=128` — cue ≤10 words (~13 tokens ceil(chars/4)); 128 is the smallest budget that reliably contains a complete cue plus streaming overhead while keeping server time minimal. Larger budgets increase latency/cost without improving cue contract. `REASONING_EFFORT="low"` — Kimi K3.1 is a reasoning model; low asks for fastest path that still respects SYSTEM_PROMPT. Higher effort would inflate TTFT (mock ~30ms vs live ~4-9s) for a 10-word imperative cue. Mirrors `repcoach/llm.py:CUE_MAX_TOKENS=256`/`CUE_REASONING_EFFORT=low` rationale (256 in product gives extra margin after reasoning tokens; probe uses 128 minimal to measure fastest).
+
+**Logging.** Every attempt appends one JSONL line to `logs/kimi_probe.jsonl` via `repcoach.metrics.redact`: `ts`, `attempt`, `status` (success/error), `model`, `prompt_chars`, `prompt` (redacted snippet), `ttft_ms`, `total_ms`, `tokens`, `tokens_per_sec`, `cue` (redacted 500), `error` (redacted 300), `max_tokens`, `reasoning_effort`. TTFT/total via `perf_counter`, `tokens=ceil(chars/4)`. No `REPCOACH_LLM_API_KEY` ever written; body snippets via `extract_429_details` are redacted.
+
+**Success path.** On first success: banner `*** KIMI LIVE SUCCESS #N ***` with cue/TTFT/total/tok_s plus `winsound.Beep(1000/1400)` fallback bell, then exactly 2 more attempts 60s apart (interruptible) then stop. If never succeeds: randomized `uniform(240,360)s` between attempts forever (Ctrl+C clean exit). At most 3 live calls after first success, so trial rate limits are respected.
+
+**Manual use.** `.\.tools\python\python.exe scripts/kimi_probe.py` (or with `--min-s/--max-s`). From `.env` live this Windows box: pre-existing `logs/kimi_probe.jsonl` already holds one `429 high traffic` redacted error (2026-11-22T17:13Z), proving slow watcher spacing is needed. No live burst in tests; `pytest` suite does not import or run the probe.
+
+**Verification.** `.\.tools\python\python.exe -m pytest -q` → 108 passed (mock only, probe not invoked). `.\.tools\python\python.exe scripts/kimi_probe.py --help` OK; mock guard `REPCOACH_LLM_MODE=mock` → refusal exit 2. `logs/kimi_probe.jsonl` redaction verified (`sk-`/key never appears).
