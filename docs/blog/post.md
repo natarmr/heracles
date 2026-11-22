@@ -2,7 +2,7 @@
 
 *Building RepCoach — the fastest, most honest squat coach I could measure*
 
-**TL;DR:** I built a webcam squat coach that watches knees and hips, counts the rep, and speaks one cue — ten words max — before your next rep starts. The HUD shows TTFT, total latency and tok/s because speed *is* the product. Mock (offline, 2026-11-21, n=10): TTFT median 30.5 ms, total 88.6 ms. Live Cerebras Kimi (`moonshotai-kimi-k3.1-pro-trial`, 2026-11-22, 16 tries): two successes at 4371.9 ms and 8875.9 ms TTFT, fourteen 429/timeouts. The mock is fast enough. The live trial, that day, was not.
+**TL;DR:** I built a webcam squat coach that watches knees and hips, counts the rep, and speaks one cue — ten words max — before your next rep starts. The HUD shows TTFT, total latency and tok/s because speed *is* the product. Mock (offline, 2026-11-21, n=10): TTFT median 30.5 ms, total 88.6 ms. Live Cerebras Kimi (`moonshotai-kimi-k3.1-pro-trial`, 2026-11-22, 16 tries): two successes at 4371.9 ms and 8875.9 ms TTFT, fourteen 429/timeouts; probe `kimi_probe` (same contract, 2026-11-22T23:10Z) one more success at 4426 ms TTFT / 4470 ms total / 2.5 tok/s — still 30–60× mock. One real clip `videos/video1.mp4` (681 frames, 22.7 s, 1280×720, 678/681 pose 99.5%) counted 3 vs 4 labeled — last rep incomplete at frame 681, still at bottom ~90°, not a miss — and 0 false alerts after the fix (phase-gated 38° / 4-frame hold / 18-frame hold). True positives are synthetic only. The mock is fast enough. The live trial, that day, was not.
 
 ---
 
@@ -29,7 +29,7 @@ Four interfaces — `capture`, `pose`, `speak`, `llm` — each with a mock. Real
 ![Placeholder: traceback `ValueError: could not convert string to float: '[REDACTED]'`](placeholder-redacted.jpg)
 *Figure 3 — The crash was the clue. Security code needs tests too.*
 
-**Angles and reps, tested without a human.** `angles.py` does knee/hip geometry with EMA smoothing and rolling median. `reps.py` is a hysteresis state machine (`down_deg`/`up_deg`, `min_dwell`, `min_depth`). No squat clip lives in the repo, so the first tests are synthetic angle sweeps that go down, hold, and come up. Nine angle tests, nine rep tests, five redaction tests — 22 green before any camera ran. Thresholds are still defaults (down 125°, up 160°, alpha 0.4) and are [CHECK: not validated on real footage].
+**Angles and reps, tested without a human — then with one.** `angles.py` does knee/hip geometry with EMA smoothing and rolling median. `reps.py` is a hysteresis state machine (`down_deg`/`up_deg`, `min_dwell`, `min_depth`). No squat clip lives in the repo, so the first tests are synthetic angle sweeps that go down, hold, and come up. Nine angle tests, nine rep tests, five redaction tests — 22 green before any camera ran. Thresholds are still defaults (down 125°, up 160°, alpha 0.4). Later `videos/video1.mp4` (681 frames, 22.7 s, side-on 1280×720) gave the first real footage check: 678/681 frames with pose (99.5%), 3 reps counted vs 4 labeled — the last rep is incomplete at frame 681 (still at bottom ~90°), not a miss — and is covered by `tests/test_video1.py` [CHECK: labeled count 4 is human annotation, not an independent ground-truth rig].
 
 **Smoke scripts that stream and log.** `smoke_camera.py`, `smoke_pose.py`, `smoke_llm_latency.py`, `smoke_tts.py` — they time with `perf_counter`, write one redacted JSONL line per call, and let `summarize_logs.py` replay them. `smoke_llm_latency.py --n 10` on mock is the baseline I keep citing.
 
@@ -51,9 +51,11 @@ Four interfaces — `capture`, `pose`, `speak`, `llm` — each with a mock. Real
 
 **Live Kimi — the honest numbers.** On 2026-11-22T15:57+05:30 the key was briefly in the wrong field (`REPCOACH_LLM_MODEL` while mode stayed `mock`) — nothing changed. Fixed: `REPCOACH_LLM_MODE=live`, model `moonshotai-kimi-k3.1-pro-trial`. `GET /v1/models` listed three models for this key.
 
-`smoke_llm_latency.py --n 10` got one success (TTFT 8875.9 ms) then `429`. A second run `--n 6 --pause 5` got one success (4371.9 ms), one timeout, four more 429s. Two successes in sixteen: **4371.9 ms and 8875.9 ms TTFT** (~30–60× mock 30.5 ms), heavy rate limiting that day. Client `timeout=5.0` did not cap the slower call. I patched the script to log each error as a terminal `llm_call` record and continue. No credential value appeared in any of the 15 `logs/*.jsonl` files.
+`smoke_llm_latency.py --n 10` got one success (TTFT 8875.9 ms) then `429`. A second run `--n 6 --pause 5` got one success (4371.9 ms), one timeout, four more 429s. Two successes in sixteen: **4371.9 ms and 8875.9 ms TTFT** (~30–60× mock 30.5 ms), heavy rate limiting that day. A later single `scripts/kimi_probe.py` streaming cue (same `SYSTEM_PROMPT` + compact FeaturePack, `max_tokens 128`, `reasoning low`) got one more success: **TTFT 4426 ms / total 4470 ms / 2.5 tok/s** (2026-11-22T23:10Z, redacted `logs/kimi_probe.jsonl`) — still 30–60× mock and consistent with the earlier window, not a new regime. Client `timeout=5.0` did not cap the slower 8.9 s call. I patched the smoke script to log each error as a terminal `llm_call` record and continue. No credential value appeared in any of the 15 `logs/*.jsonl` files.
 
-**Honest demo — same frames, two clocks.** `repcoach/compare.py` + `scripts/make_demo.py` replay the *same* frames to both sides of a split-screen. Left is the real pipeline — mock TTFT measured with `perf_counter` and a median from `logs/` via `load_real_latency_stats` (successful `llm_call` records, traced to date + source). Right is the same cue shifted by `+Nms` via `delay_cue()` and labelled on screen as `SIMULATED +Nms delay (not a real provider)` — never a latency number, just the injected delay. A 36-px timeline strip shows white rep ticks, green real cue dots, orange simulated dots, yellow playhead. Headless CI falls back to 90 synthetic frames so the video builds without a clip. On this repo the final card read `REAL MOCK TTFT 30ms n=39 2026-11-22` (mock mode, 39 successful calls); live 4.4/8.9 s numbers are intentionally not the demo median.
+**Honest demo — same frames, two clocks.** `repcoach/compare.py` + `scripts/make_demo.py` replay the *same* frames to both sides of a split-screen. Left is the real pipeline — mock TTFT measured with `perf_counter` and a median from `logs/` via `load_real_latency_stats` (successful `llm_call` records, traced to date + source). Right is the same cue shifted by `+Nms` via `delay_cue()` and labelled on screen as `SIMULATED +Nms delay (not a real provider)` — never a latency number, just the injected delay. A 36-px timeline strip shows white rep ticks, green real cue dots, orange simulated dots, yellow playhead. Headless CI falls back to 90 synthetic frames so the video builds without a clip. On this repo the final card read `REAL MOCK TTFT 30ms n=39 2026-11-22` (mock mode, 39 successful calls); live 4.4/8.9 s (plus probe 4.43 s) numbers are intentionally not the demo median.
+
+**Real clip — video1, one honest count.** `videos/video1.mp4` (22.7 s, 681 frames, 1280×720, 30 fps, gitignored) is the first real squat set in the repo. MediaPipe Tasks `pose_landmarker_lite.task` gave 678/681 frames with pose (99.5%). `RepSession` counted **3 vs 4 labeled** — the last rep is incomplete at frame 681 (still at bottom, knee ~90°), so not counting it is correct. Local fault `FORWARD LEAN` went from 313 frame-alerts (one per frame where lean>30°, held 36 frames, spilled into standing) to **0 false alerts** after the fix: threshold **38°** (good bottom is 30–37°), **4 consecutive frames**, **phase-gated to bottom only**, **18-frame hold (0.6 s)**, cleared on standing, at most once per rep (`tests/test_alerts.py`). True positives are **synthetic only** — a 55° lean for 10 frames during bottom fires exactly once in the right phase — until a faulty-rep clip is recorded [CHECK: no real faulty rep measured]. `takes/review_clip.mp4` / `demo_hud_real.mp4` (681 frames, 1280×720 @30fps) are the HUD re-renders, gitignored.
 
 ![Placeholder: split-screen — green cue mid-set left, orange after next rep right, timeline strip](placeholder-split.jpg)
 *Figure 6 — Same input, two clocks. Lateness is visible.*
@@ -72,6 +74,8 @@ Tokens are `ceil(chars/4)` estimates, not tokenizer output. `tok/s` worst = min.
 | Synthetic session | 30 frames, 1 rep, mock | TTFT 30.22 ms, total 97.04 ms, 113.35 tok/s | `DEVLOG` 14:38Z |
 | Demo median (mock) | logs 2026-11-22, n=39 successes | median TTFT 30.4 ms, mode mock | `compare.load_real_latency_stats` |
 | **Live Kimi** | 2026-11-22T15:57+05:30, model `moonshotai-kimi-k3.1-pro-trial`, streaming, `timeout=5.0`, 16 tries | **2 successes**: TTFT **4371.9 ms** (12 tok, 2.74 tok/s) + **8875.9 ms** (9 tok, 1.0 tok/s); **14 failures**: 13×429 + 1 timeout | `DEVLOG` 15:57Z; `logs/*.jsonl` error records |
+| **Live Kimi probe** | 2026-11-22T23:10Z, same model, single `kimi_probe` cue, `max_tokens 128` `reasoning low` | **1 success**: TTFT **4426 ms** / total **4470 ms** / **2.5 tok/s** (11 tok est); heavy 429s before | `logs/kimi_probe.jsonl` (redacted) |
+| **Real clip video1** | 2026-11-22T23:59Z, `videos/video1.mp4` 681f 22.7s 1280×720 30fps | **678/681 pose 99.5%**, **3 counted vs 4 labeled** (last incomplete at frame 681), **0 false alerts** after fix (was 313); alert rule 38°/4-frame/bottom-gated/18-hold; true positives synthetic only (55° fires once) | `DEVLOG` 23:59Z; `takes/review_clip.mp4`; `tests/test_alerts.py` |
 | Pose | MediaPipe 1.2.3 Tasks, 5×640×480 gradient, CPU | 30.8 FPS, mean 32.42 ms, 0 detections | `DEVLOG` 21:06Z |
 | Camera | cam 0, 10 frames, 640×480, 30 FPS nominal | median 31.7 FPS, mean 67.04 ms, worst 426.50 ms (warm-up) | `DEVLOG` 21:08Z |
 | Capture artefact | Synthetic before → after import fix | mean 86.34→0.40 ms, worst 1709.97→0.77 ms | `DEVLOG` 21:04Z |
@@ -80,15 +84,15 @@ I do not present the mock table as live performance.
 
 ## What didn't work
 
-- **Live latency fails the product budget.** Two points do not make a p95; the 429s themselves are a signal about trial limits, not just model speed. Other models on this key (`gpt-oss-120b`, `qwen-3.8-27b`) are [CHECK: not measured yet].
-- **Real squat accuracy is unverified.** No clip with ground-truth count; synthetic sweeps prove the state machine, not the detector on a human.
+- **Live latency fails the product budget.** Two points (plus probe third at 4426 ms) do not make a p95; the 429s themselves are a signal about trial limits, not just model speed. All three successes are 4.3–8.9 s TTFT, 30–60× mock. Other models on this key (`gpt-oss-120b`, `qwen-3.8-27b`) are [CHECK: not measured yet].
+- **Real squat accuracy is half-proven.** `video1` shows 0 false alerts on 4 good reps (3 counted, last incomplete) and 99.5% pose — but true positives are still synthetic only (55° lean fires once in bottom). No real shallow/lean faulty rep has been recorded [CHECK: faulty-rep clip not yet collected].
 - **Real TTS audibility is unmeasured.** All measured runs used `--speaker null`; `pyttsx3` is wired but not profiled.
 - **Camera 0 may be virtual.** Confirm on a real webcam before trusting 31.7 FPS.
-- Thresholds are defaults — not tuned on real footage. No medical claims: RepCoach counts depth/tempo/drift for phrasing; it does not diagnose form or injury.
+- Thresholds still synthetic + one good clip — not tuned on faulty reps. No medical claims: RepCoach counts depth/tempo/drift for phrasing; it does not diagnose form or injury. Video1 HUD is real (`demo_hud_real.mp4` 681f), but demo split-screen still uses `SIMULATED +Nms` label and must keep it.
 
 ## What's next
 
-Out of scope until the user says so: FastAPI control server and Pi 5 port (`docs/MILESTONE5.md`). For the demo path, honest options are: sweep the other available models, shorten the prompt / cache canned cues, or use mock for the hackathon and report live numbers as measured — which this post does. Then bring a real clip (`REPCOACH_POSE_MODEL_PATH=models/pose_landmarker_lite.task` + `main.py --source clip.mp4`) and a real pair of ears for TTS.
+Out of scope until the user says so: FastAPI control server and Pi 5 port (`docs/MILESTONE5.md`). For the demo path, honest options are: sweep the other available models, shorten the prompt / cache canned cues, or use mock for the hackathon and report live numbers as measured — which this post does. Then bring a faulty-rep clip (shallow + lean) and a real pair of ears for TTS; until then keep `[CHECK]` on true positives.
 
 ## Closing
 
@@ -98,11 +102,12 @@ The best feature I shipped was a one-line label: `SIMULATED +Nms delay (not a re
 
 ### [CHECK] — things I am not sure about
 
-- Real-world squat accuracy — no ground-truth video measured.
+- Real-world squat accuracy on faulty reps — video1 proves 0 false alerts on good reps (3/4, last incomplete), but no real faulty rep has been measured; true positive is synthetic only (55°).
 - Whether camera 0 was a real webcam or a virtual device.
-- Live p95 / tok/s stability — only two live successes.
+- Live p95 / tok/s stability — only three live successes (4371.9, 8875.9, probe 4426 ms); heavy 429 rate limiting.
 - Whether `gpt-oss-120b` or `qwen-3.8-27b` would be faster — not measured.
 - Real TTS latency / audibility with `pyttsx3` — not measured.
+- Whether 38° lean threshold holds on other bodies/angles — one good clip only.
 - No invented participant quotes; quoted lines are the author's own or from `DEVLOG`/`BLOG_NOTES`.
 
-*Numbers trace to `docs/DEVLOG.md` (ISO timestamps), `docs/BLOG_NOTES.md`, and `logs/*.jsonl` via `scripts/summarize_logs.py` and `repcoach/compare.py:load_real_latency_stats`. No `.env` values are printed; `Settings.safe_dict()` is the only printable config.*
+*Numbers trace to `docs/DEVLOG.md` (ISO timestamps), `docs/BLOG_NOTES.md`, `logs/*.jsonl` + `logs/kimi_probe.jsonl` via `scripts/summarize_logs.py` and `repcoach/compare.py:load_real_latency_stats`, and `videos/video1.mp4` (681f, 678 pose). No `.env` values are printed; `Settings.safe_dict()` is the only printable config.*

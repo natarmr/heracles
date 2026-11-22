@@ -720,3 +720,51 @@ TODO (Gate 6 video1): keep regression as 3 counted vs 4 labeled (last rep incomp
 
 
 
+
+---
+
+## 2026-11-23T00:20:00+05:30 — Milestone 10 content final: blog, social, latency probe, video1 honesty (feat/m10)
+
+**Goal.** Merge milestone-10 content on eat/m10: real video1 results everywhere, probe latency, honest mock vs live labels, no live burst, tests green, no push.
+
+**Blog (docs/blog/post.md + OUTLINE.md).**
+- TL;DR now mentions probe (4426 ms / 4470 ms / 2.5 tok/s, same 30-60x mock) and ideos/video1.mp4 (681f 22.7s 678/681 pose 99.5% 3 vs 4 labeled last incomplete, 0 false alerts after fix, true positives synthetic only).
+- Angles section updated to note later video1 validation (still defaults down125/up160 alpha0.4) with [CHECK] on labeled count.
+- Live Kimi paragraph adds kimi_probe single cue result and that it is consistent, not a new regime.
+- New subsection **Real clip — video1, one honest count** documents 681f 22.7s 1280x720 30fps, 678/681 pose, 3 vs 4 (last incomplete at bottom ~90°), 313 -> 0 false alerts after phase-gated 38 deg / 4 consecutive / bottom-only / 18-hold, cleared on standing, at most once per rep; synthetic 55 deg lean fires exactly once in bottom as true-positive proof [CHECK: no real faulty rep].
+- Measured table adds two rows: Live Kimi probe and Real clip video1. Existing live row unchanged.
+- What didn't work updated: live still 4.3-8.9s (3 successes) no p95, real accuracy now half-proven (0 false alerts but synthetic-only true positives) [CHECK: faulty-rep clip needed].
+- Closing [CHECK] list updated: faulty-rep true positive, live stability now 3 points, threshold generalization one clip only. Trace line now includes kimi_probe.jsonl + ideos/video1.mp4.
+
+**Site (site/data/latency.json).**
+- generated_at -> 2026-11-23T00:20+05:30, source now includes kimi_probe, 
+otes adds burst disclaimer.
+- live keeps original 2/16 successes (4371.88/8875.94) and adds probe {date 2026-11-22T23:10Z ttft 4426 total 4470 tokens11 2.5 tok/s note same contract} plus updated status mentions probe.
+- New top-level ideo1 {frames681 duration22.7 fps30 pose 678/681 0.995 model, reps 3 vs 4 last incomplete, alerts 0 threshold38 consecutive4 hold18 phase_gated bottom only... synthetic true positives only} and pose status notes see video1 for real rate.
+- site/index.html already fetches this JSON and shows pending if absent; no HTML logic change needed — bars still render mock median vs worst, live samples, pose/camera. Verified live badge will show 2/16 + probe note.
+
+**Social (docs/social/* restored from gent/social).**
+- git checkout agent/social -- docs/social restored 6 files (x-thread, reddit-* , captions, pinned-reply, README).
+- Updates: x-thread post 3 now includes probe + video1 line (681f 3 vs 4 0 false alerts, true positives synthetic [CHECK]), post5 now says 110 tests + synthetic-only true positives.
+- captions.md A/B/C updated to mention probe 4.43s and video1 681f 0 false alerts with [CHECK].
+- pinned-reply.md now lists probe + video1 + demo_hud_real.mp4 + 110 tests.
+- README.md honesty rules now list probe and video1 0 false alerts, synthetic-only true positives [CHECK], source includes kimi_probe.
+- Verbatim SIMULATED +Nms delay (not a real provider) kept on every demo mention; no latency number on simulated side; mock is demo path, live not demo-ready.
+
+**Honesty / .gitignore.**
+- No live burst: only reads existing logs/kimi_probe.jsonl; no new network call.
+- .gitignore already covers 	akes/, logs/, models/, *.mp4 (	akes/review_clip.mp4, demo_hud_real.mp4, ideos/video1.mp4 correctly ignored via check-ignore).
+- Never logged secrets; Settings.safe_dict() only; redaction pattern still excludes bare 	oken.
+
+**Verification.**
+- .\.tools\python\python.exe -m pytest -v -> **110 passed** (9 angles +6 CLI +6 failure_injection +11 kimi_guard +17 llm_graceful +5 metrics +3 replay +9 reps +19 robustness +9 runtime +4 server +7 session +3 video1 +2 alerts =110) mock only, no live calls.
+- site/data/latency.json is valid JSON, site/index.html loads it via fetch.
+- No merge to master, no push to origin (local commit only, branch feat/m10).
+
+**Remaining unverified [CHECK].**
+- Faulty-rep true positives — no real shallow/lean faulty rep clip yet; synthetic 55 deg is proof of mechanism only.
+- Live p95 / tok/s — only 3 successes (4371.9, 8875.9, probe 4426) under heavy 429 rate limiting; not a distributional estimate.
+- Whether gpt-oss-120b / qwen-3.8-27b would be faster — listed by models.list but not probed by product.
+- Real TTS audibility — still --speaker null only.
+- Threshold generalization (38 deg) — one good clip only; other bodies/angles may differ.
+
