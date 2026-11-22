@@ -39,6 +39,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--realtime", action="store_true", help="pace video-file processing at nominal FPS")
     parser.add_argument("--log-dir", default=None, help="write this session's JSONL here")
     parser.add_argument("--record-state", default=None, help="write HudState JSONL per frame to this path")
+    parser.add_argument("--demo", action="store_true", help="demo recording mode: clean full-window HUD, 3-2-1 countdown, mode badge, LOCAL/AI COACH labels")
+    parser.add_argument("--record-take", default=None, help="save annotated take: takes/take_N.mp4, takes/take_N.states.jsonl, takes/take_N.alerts.jsonl")
     return parser
 
 
@@ -50,8 +52,6 @@ def run(args=None, *, display_callback=None) -> int:
     """
     parsed = build_parser().parse_args(args)
     settings = Settings.from_env()
-    # ``dataclasses.replace`` preserves the frozen Settings contract instead of
-    # bypassing it using object.__setattr__.
     if parsed.mock:
         settings = replace(settings, llm_mode="mock")
     if parsed.llm:
@@ -96,7 +96,6 @@ def run(args=None, *, display_callback=None) -> int:
         pose = SyntheticPose() if parsed.synthetic else create_pose_estimator(settings)
         llm = create_client(settings)
         speaker = create_speaker(settings)
-        # Speaker ownership is transferred to the pipeline once it is created.
         pipeline = None
         from repcoach.runtime import CoachingPipeline
 
@@ -112,6 +111,12 @@ def run(args=None, *, display_callback=None) -> int:
         display = display_callback
         if parsed.display and display is None:
             display = _cv2_display
+        if parsed.demo and display is None and not parsed.synthetic:
+            try:
+                import cv2  # noqa: F401
+                display = _cv2_display
+            except ImportError:
+                display = None
 
         from repcoach.mock_feed import latest_state as hud_latest
         record_arg = parsed.record_state or getattr(parsed, 'record_state', None)
@@ -124,8 +129,9 @@ def run(args=None, *, display_callback=None) -> int:
             on_cue=on_cue,
             record_state_path=record_arg,
             latest_state=hud_latest,
+            demo=bool(parsed.demo),
+            record_take=parsed.record_take,
         )
-        # Ownership moved into the runner/pipeline; cleanup belongs there.
         capture = pose = pipeline = None
         result = runner.run()
         print(json.dumps(result, indent=2, sort_keys=True))
@@ -146,7 +152,6 @@ def run(args=None, *, display_callback=None) -> int:
         if speaker is not None:
             speaker.close()
         if logger is not None:
-            # Runner owns final logging only after its construction succeeds.
             if capture is not None or pose is not None or pipeline is not None:
                 logger.log_event("session_end", status="error", stop_reason="initialization_failed")
 

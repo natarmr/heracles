@@ -1,11 +1,11 @@
 # RepCoach — the cue has to land before the next rep
 
-**Real-time workout form coach.** Webcam → local MediaPipe pose → rep counting → per-rep features → a spoken cue of **10 words or fewer** from Kimi/Cerebras, ideally before your next rep starts. The HUD shows latency, TTFT and tokens/sec because speed *is* the feature.
+**Real-time workout form coach (local alerts 0-frame; AI coach Kimi ~4.4s n=1 on 2026-11-22 when available, not real-time under rate limits).** Webcam → local MediaPipe pose → rep counting → per-rep features → a spoken cue of **10 words or fewer** from Kimi/Cerebras, ideally before your next rep starts (mock/local meets budget; live Kimi currently 4–9 s, see Latency). The HUD shows latency, TTFT and tokens/sec because speed *is* the feature.
 
 > ![demo placeholder](site/demo.gif)  
 > *Add `site/demo.mp4` (or `site/demo.gif` for the README) — a real squat set with the HUD overlay. Autoplaying muted loop on the project page at `site/index.html`. No stock footage.*
 
-**Status:** Milestones 0–5 complete — headless and windowed coaching loop runs on Windows/Python 3.12 with mock or live LLM. 45 tests pass. Site is at `site/index.html` (single file, no build). Control server and Pi port are next.
+**Status:** Milestones 0–10 complete — headless and windowed coaching loop runs on Windows/Python 3.12 with mock or live LLM. Tests pass (`python -m pytest -q`). Site is at `site/index.html` (single file, no build). See `docs/HANDOFF.md`.
 
 **Links:** [Project page](site/index.html) · [Plan](PLAN.md) · [Devlog](docs/DEVLOG.md) · [Blog notes](docs/BLOG_NOTES.md) · [Milestone 5](docs/MILESTONE5.md) · [Handoff](docs/HANDOFF.md)
 
@@ -36,7 +36,7 @@ Four **platform seams** — `capture`, `pose`, `speak`, `llm` — are narrow ABC
 `py` launcher — this box has no `python` on `PATH`. The venv already has all deps; or use the repo-local fallback at `.\.tools\python\python.exe` (embedded 3.12.10, see [AGENTS.md](AGENTS.md)).
 
 ```powershell
-cd D:\Code\workoutgrader
+cd workoutgrader   # your local clone path
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1          # may need: Set-ExecutionPolicy -Scope Process Bypass
 python -m pip install --upgrade pip
@@ -98,12 +98,15 @@ Everything comes from environment variables via `.env` (`repcoach.config`). Neve
 
 ## Latency — honest numbers
 
-From `site/data/latency.json` (the project page renders this JSON live; “pending” if absent). Token counts are `ceil(chars/4)` estimates.
+From `site/data/latency.json` (the project page renders this JSON live; “pending” if absent). Token counts are `ceil(chars/4)` estimates (~11–13 tokens per cue, so tok/s is dominated by TTFT and isn't meaningful at this length).
 
 | Path | What was measured | Result |
 |---|---|---|
-| **Mock LLM** (2026-11-21, n=10, offline) | TTFT / total / tok/s | median **30.5 ms / 88.6 ms / 111.7 tok/s**, worst **58.2 ms / 140.2 ms / 64.2 tok/s** |
-| **Live Kimi via Cerebras** (2026-11-22, `moonshotai-kimi-k3.1-pro-trial`, 16 attempts) | TTFT / total / tok/s | **2 successes:** TTFT 4.37 s & 8.88 s, total 4.37 s & 8.88 s, 2.7 & 1.0 tok/s · **14 failures** (13× 429, 1× timeout) — not demo-ready |
+| **Mock LLM** (2026-11-21, n=10, offline) | TTFT / total (n=10, 2026-11-21) | median **TTFT 30.5 ms / total 88.6 ms**, worst **TTFT 58.2 ms / total 140.2 ms** |
+| **Live Kimi via Cerebras** (2026-11-22, `moonshotai-kimi-k3.1-pro-trial`, 16 attempts, n=2) | TTFT / total (n=2 successes of 16, 2026-11-22) | **2 successes:** TTFT **4.37 s & 8.88 s**, total **4.37 s & 8.88 s** · **14 failures** (13× 429, 1× timeout) — not demo-ready |
+| **Live Kimi probe** (2026-11-22T23:10Z, same model, `max_tokens 128` `reasoning low`, **n=1**) | TTFT / total (n=1, 2026-11-22T23:10Z) | **1 success (n=1):** TTFT **4.43 s / total 4.47 s** (11 tok est) — still 30–60× mock, heavy 429s before |
+
+*tok/s is not meaningful for ~13-token cues (dominated by TTFT); we report TTFT and total latency instead.*
 
 The full provenance (dates, machines, failure counts) is in `site/data/latency.json` and `docs/DEVLOG.md`. Do not present mock numbers as live performance.
 
@@ -145,7 +148,7 @@ scripts/
   smoke_tts.py          # verify speaker impls without blocking
   smoke_session.py      # milestone-5 hard gate: synthetic headless E2E
   summarize_logs.py     # turn logs/*.jsonl into a readable summary
-tests/          # 45 tests: angles · metrics · reps · runtime · session · CLI
+tests/          # tests: angles · metrics · reps · runtime · session · CLI · server · video1 · Kimi guard · graceful retry · alerts (run `python -m pytest -q`)
 docs/
   DEVLOG.md     # timestamped build story (decisions, problems, fixes, numbers)
   BLOG_NOTES.md # numbers, quotes, clips, draft outline
@@ -189,7 +192,7 @@ Auth: set `REPCOACH_SERVER_TOKEN` in your shell before the demo (e.g. PowerShell
 
 ```powershell
 python -m pytest -q
-# 79 passed (9 angles + 5 metrics + 9 reps + 9 runtime + 7 session + 6 CLI + 3 server + 3 video1)
+# → tests pass (count varies; run `pytest -q` to see breakdown)
 ```
 
 Pytest is the only verification (no CI/lint/typecheck/lockfile). `pyproject.toml` sets `addopts = -q`.
@@ -208,6 +211,8 @@ A redaction pass removes keys and value patterns that look like secrets before a
 - **Form coach, not medical advice.** RepCoach counts reps and nudges form; it does not diagnose, treat, or prevent injury. See a qualified professional for pain or medical concerns.
 - **Live LLM latency is not demo-ready.** The real Kimi endpoint measured 4–9 s TTFT with heavy rate limiting on the trial model. Mock is the honest demo path until prompt/model work improves. Numbers are in `site/data/latency.json` — not hidden.
 - **Real-person accuracy is still open.** Counting is exercised on synthetic angles; real clip accuracy, webcam robustness and audible TTS need a person in frame and ears in the room.
+- **Thresholds single-clip tuned.** Lean 38°/4-frame/bottom-gated/18-hold and depth 45° were tuned on one side-view clip (`videos/video1.mp4` 681f, 3 vs 4 labeled); not validated across lifters or camera angles.
+- **AI coach intermittently available.** Kimi `moonshotai-kimi-k3.1-pro-trial` was available only 2/16 + probe 1/1 on 2026-11-22 (13×429 + timeouts, `x-should-retry:false`, no `Retry-After`); local `FORWARD LEAN`/`SHALLOW` alerts are the reliable real-time layer (0-frame, 38° test).
 - **One exercise.** Squats only for now; the rep definition is pluggable but other exercises are stretch.
 
 ## Credits

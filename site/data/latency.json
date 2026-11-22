@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-11-22T15:57:00+05:30",
-  "source": "logs/*.jsonl — smoke_llm_latency.py + smoke_session.py",
-  "notes": "Token counts are ceil(chars/4) estimates, not tokenizer output. For tok/s, worst = min (lowest rate).",
+  "generated_at": "2026-11-23T00:20:00+05:30",
+  "source": "logs/*.jsonl — smoke_llm_latency.py + smoke_session.py + kimi_probe",
+  "notes": "Token counts are ceil(chars/4) estimates (~11-13 tokens per cue, so tok/s is dominated by TTFT and isn't meaningful at this length; we report TTFT and total latency instead). Probe is one extra live call with same cue contract; not a burst.",
   "mock": {
     "label": "Mock LLM (offline, no network)",
     "n": 10,
@@ -10,7 +10,6 @@
     "model": "mock",
     "ttft_ms": { "median": 30.5, "worst": 58.2, "p95": 53.66 },
     "total_ms": { "median": 88.62, "worst": 140.23, "p95": 138.38 },
-    "toks_per_sec": { "median": 111.71, "worst": 64.18, "p95": 119.91 },
     "tokens_per_cue": { "min": 9, "max": 11 },
     "status": "measured"
   },
@@ -26,10 +25,29 @@
     "n_failure": 14,
     "failure_breakdown": { "429 RateLimitError": 13, "APITimeoutError": 1 },
     "successes": [
-      { "ttft_ms": 4371.88, "total_ms": 4374.72, "tokens": 12, "toks_per_sec": 2.74 },
-      { "ttft_ms": 8875.94, "total_ms": 8884.46, "tokens": 9, "toks_per_sec": 1.01 }
+      { "ttft_ms": 4371.88, "total_ms": 4374.72, "tokens": 12 },
+      { "ttft_ms": 8875.94, "total_ms": 8884.46, "tokens": 9 }
     ],
-    "status": "measured — not demo-ready (TTFT 30-60x mock; heavy rate limiting)"
+    "probe": {
+      "date": "2026-11-22T23:10:00+05:30",
+      "ttft_ms": 4426,
+      "total_ms": 4470,
+      "tokens": 11,
+      "note": "kimi_probe single streaming cue (same FeaturePack contract, max_tokens 128, reasoning low) — 1 success (n=1) after earlier 429s; heavy rate limiting that night"
+    },
+    "status": "measured — not demo-ready (TTFT 30-60x mock; heavy rate limiting; probe 4426ms consistent)"
+  },
+  "video1": {
+    "label": "Real clip videos/video1.mp4",
+    "date": "2026-11-22T23:59:00+05:30",
+    "frames": 681,
+    "duration_s": 22.7,
+    "fps": 30,
+    "pose": { "frames_with_pose": 678, "pose_rate": 0.995, "model": "pose_landmarker_lite.task", "version": "mediapipe 1.2.3" },
+    "reps": { "counted": 3, "labeled": 4, "note": "last rep incomplete — still at bottom ~90° at frame 681, not counted by design" },
+    "alerts": { "count": 0, "threshold_deg": 38, "consecutive_frames": 4, "hold_frames": 18, "phase_gated": "bottom only, cleared on standing, at most once per rep", "note": "was 313/frame before fix; zero after phase-gated 38°/4-frame/18-hold; true positives verified synthetic only (55° lean fires exactly once in bottom)" },
+    "hud": { "avg_ms": 3.34, "note": "still <5ms with alert pill, SIMULATED overhead not live" },
+    "status": "measured — real footage, no false alerts; true positives synthetic only [CHECK] faulty-rep clip not yet recorded"
   },
   "pose": {
     "label": "MediaPipe Pose (Tasks API)",
@@ -40,12 +58,12 @@
     "fps": 30.8,
     "mean_ms_per_frame": 32.42,
     "detections": 0,
-    "status": "measured — synthetic only, not real-person rate"
+    "status": "measured — synthetic only, not real-person rate (see video1 for real pose rate)"
   },
   "camera": {
     "label": "Camera capture",
     "date": "2026-11-21T21:08:00Z",
-    "conditions": "camera 0, 640x480, nominal 30 FPS, 10 frames",
+    "conditions": "camera 0, 640×480, nominal 30 FPS, 10 frames",
     "median_fps": 31.7,
     "mean_ms_per_frame": 67.04,
     "worst_ms_per_frame": 426.5,

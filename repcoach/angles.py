@@ -65,6 +65,26 @@ def angle_degrees(a: Any, b: Any, c: Any) -> float:
     return math.degrees(math.acos(cosine))
 
 
+def _torso_lean_deg(landmarks: Sequence[Any]) -> float | None:
+    """Torso lean from vertical (0 upright, ~30 forward)."""
+    try:
+        ls = _as_point(landmarks[LANDMARK_INDEX["left_shoulder"]])
+        rs = _as_point(landmarks[LANDMARK_INDEX["right_shoulder"]])
+        lh = _as_point(landmarks[LANDMARK_INDEX["left_hip"]])
+        rh = _as_point(landmarks[LANDMARK_INDEX["right_hip"]])
+    except Exception:
+        return None
+    sx, sy = (ls[0] + rs[0]) / 2, (ls[1] + rs[1]) / 2
+    hx, hy = (lh[0] + rh[0]) / 2, (lh[1] + rh[1]) / 2
+    dx = hx - sx
+    dy = hy - sy
+    mag = (dx * dx + dy * dy) ** 0.5
+    if mag == 0:
+        return 0.0
+    c = max(-1.0, min(1.0, dy / mag))
+    return math.degrees(math.acos(c))
+
+
 def joint_angles(landmarks: Sequence[Any]) -> dict[str, float]:
     """Compute knee and hip angles for both sides from a landmark sequence."""
     if landmarks is None or len(landmarks) < 29:
@@ -82,6 +102,9 @@ def joint_angles(landmarks: Sequence[Any]) -> dict[str, float]:
         angles[f"{side}_hip"] = angle_degrees(shoulder, hip, knee)
     angles["knee"] = (angles["left_knee"] + angles["right_knee"]) / 2
     angles["hip"] = (angles["left_hip"] + angles["right_hip"]) / 2
+    tl = _torso_lean_deg(landmarks)
+    if tl is not None:
+        angles["torso_lean_deg"] = tl
     return angles
 
 

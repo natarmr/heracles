@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .capture import Capture
+from .coach import local_faults
 from .contract import CueState, HudState, Joints, Landmark, LastRep, LatencyState, RepState, SessionInfo
 from .llm import LLMClient
 from .metrics import SessionLogger
@@ -46,6 +47,8 @@ class SessionRunner:
         on_cue: Callable[[str], None] | None = None,
         record_state_path: str | Path | None = None,
         latest_state: Any | None = None,
+        demo: bool = False,
+        record_take: str | int | Path | None = None,
     ) -> None:
         self.settings = settings
         self.capture = capture
@@ -63,8 +66,22 @@ class SessionRunner:
         self.on_cue = on_cue
         self.record_state_path = Path(record_state_path) if record_state_path else None
         self.latest_state = latest_state
+        self.demo = bool(demo)
+        self.record_take = str(record_take) if record_take is not None else None
         self.latest_cue = ""
         self.latest_metrics = CueResult(0, 0, 0)
+        self._latest_alerts: list[str] = []
+        self._alert_file: Path | None = None
+        self._alert_events: list[dict] = []
+        self._alert_hold = 0
+        # event-based alert state (fix: at most one per rep, hold <=18, consecutive, phase-gated)
+        from collections import deque as _dq
+        self._lean_baseline_window: _dq = _dq(maxlen=30)
+        self._lean_consecutive = 0
+        self._lean_fired_rep: int | None = None
+        self._active_alerts: list[dict] = []  # {text, hold, fault_type, rep_idx}
+        self._shallow_fired_rep: int | None = None
+        self._tempo_fired_rep: int | None = None
         self._fps = 0.0
         self.frames_read = 0
         self.processed_frames = 0
@@ -72,9 +89,40 @@ class SessionRunner:
         self.speech_results: list[SpeechResult] = []
         self._wall_started = 0.0
         self._hud_state_count = 0
+        self._video_writer: Any | None = None
+        self._take_video_path: Path | None = None
+        self._take_states_path: Path | None = None
+        try:
+            if self.demo and self.hud is not None:
+                self.hud.demo = True
+        except Exception:
+            pass
+        if self.record_take is not None:
+            try:
+                takes_dir = Path("takes")
+                takes_dir.mkdir(parents=True, exist_ok=True)
+                self._take_video_path = takes_dir / f"take_{self.record_take}.mp4"
+                self._take_states_path = takes_dir / f"take_{self.record_take}.states.jsonl"
+                self._alert_file = takes_dir / f"take_{self.record_take}.alerts.jsonl"
+                self.record_state_path = self._take_states_path
+            except Exception:
+                pass
         if self.record_state_path is not None:
             self.record_state_path.parent.mkdir(parents=True, exist_ok=True)
             self.record_state_path.write_text("", encoding="utf-8")
+        if self._alert_file is None:
+            try:
+                takes_dir = Path("takes")
+                takes_dir.mkdir(parents=True, exist_ok=True)
+                self._alert_file = takes_dir / f"take_{self.logger.session_id}.alerts.jsonl"
+                self._alert_file.write_text("", encoding="utf-8")
+            except Exception:
+                self._alert_file = None
+        else:
+            try:
+                self._alert_file.write_text("", encoding="utf-8")
+            except Exception:
+                pass
 
     def run(self) -> dict:
         """Process frames until end-of-source, frame cap or injected stop.
@@ -88,6 +136,45 @@ class SessionRunner:
         next_frame_deadline = wall_started
         status = "ok"
         error = ""
+        if self.demo:
+            try:
+                import cv2 as _cv2  # noqa: F401
+                import numpy as _np
+                _demo_has_cv2 = True
+            except ImportError:
+                _demo_has_cv2 = False
+            for num in (3, 2, 1):
+                if _demo_has_cv2 and self.hud is not None:
+                    try:
+                        peek = _np.zeros((720, 1280, 3), dtype=_np.uint8)
+                        try:
+                            from .ui_theme import THEME as _THEME
+                            _sc = _THEME.scale(peek.shape[0])
+                        except Exception:
+                            _sc = 1.0
+                        self.hud._draw_demo_countdown(peek, num, _sc)
+                        if self.display is not None:
+                            self.display(peek)
+                        if self.record_take is not None and self._take_video_path is not None:
+                            self._ensure_writer(peek)
+                            if self._video_writer is not None:
+                                out = self._maybe_resize_1080p(peek)
+                                try:
+                                    self._video_writer.write(out)
+                                except Exception:
+                                    pass
+                    except Exception:
+                        pass
+                try:
+                    print(f"DEMO countdown {num}...", flush=True)
+                except Exception:
+                    pass
+                try:
+                    time.sleep(0.9)
+                except Exception:
+                    pass
+            self._wall_started = time.perf_counter()
+            next_frame_deadline = self._wall_started
         try:
             while self.max_frames is None or self.frames_read < self.max_frames:
                 frame = self.capture.read()
@@ -104,6 +191,86 @@ class SessionRunner:
                     landmarks, timestamp_ms=timestamp_ms
                 )
                 self.processed_frames += 1
+                # local fault alerts — event-based, phase-gated, at most one per rep/type
+                try:
+                    from .coach import LEAN_CONSECUTIVE_FRAMES, ALERT_HOLD_FRAMES
+                    import statistics as _stats
+                    tl = None
+                    if getattr(result, 'angles', None) and isinstance(result.angles, dict):
+                        tl = result.angles.get('torso_lean_deg')
+                    _phase = "standing"
+                    try:
+                        _phase = {"up": "standing", "down": "bottom"}.get(getattr(self.session.counter, 'state', 'up'), "standing")
+                    except Exception:
+                        _phase = "standing"
+                    knee_val = None
+                    try:
+                        if result.angles and result.angles.get('knee') is not None:
+                            knee_val = float(result.angles['knee'])
+                    except Exception:
+                        knee_val = None
+                    if tl is not None and _phase == "standing" and knee_val is not None and knee_val > 160:
+                        try:
+                            self._lean_baseline_window.append(float(tl))
+                        except Exception:
+                            pass
+                    baseline = None
+                    try:
+                        if len(self._lean_baseline_window) >= 10:
+                            baseline = _stats.median(list(self._lean_baseline_window))
+                    except Exception:
+                        baseline = None
+                    from .coach import lean_threshold
+                    th = lean_threshold(baseline)
+                    if tl is not None and _phase == "bottom" and tl > th:
+                        self._lean_consecutive += 1
+                    else:
+                        if tl is None or tl <= th:
+                            self._lean_consecutive = 0
+                        elif _phase != "bottom":
+                            self._lean_consecutive = 0
+                    new_events: list[str] = []
+                    current_rep_for_gate = self.session.rep_count + 1
+                    if self._lean_consecutive >= LEAN_CONSECUTIVE_FRAMES and self._lean_fired_rep != current_rep_for_gate:
+                        msg = f"forward lean {tl:.0f}°"
+                        new_events.append(msg)
+                        self._lean_fired_rep = current_rep_for_gate
+                        self._active_alerts.append({"text": msg, "hold": ALERT_HOLD_FRAMES, "fault_type": "lean", "rep_idx": current_rep_for_gate, "phase": _phase})
+                        self._lean_consecutive = 0
+                    if getattr(result, 'rep', None) is not None:
+                        rep_ev = result.rep
+                        try:
+                            depth = float(getattr(rep_ev, 'depth_deg', 0))
+                            valid = bool(getattr(rep_ev, 'valid', True))
+                            if (not valid or depth < 45) and self._shallow_fired_rep != rep_ev.rep_index:
+                                msg2 = f"shallow depth {depth:.0f}°"
+                                new_events.append(msg2)
+                                self._shallow_fired_rep = rep_ev.rep_index
+                                self._active_alerts.append({"text": msg2, "hold": ALERT_HOLD_FRAMES, "fault_type": "shallow", "rep_idx": rep_ev.rep_index, "phase": "bottom"})
+                        except Exception:
+                            pass
+                    kept = []
+                    for a in self._active_alerts:
+                        a['hold'] -= 1
+                        if a['hold'] <= 0:
+                            continue
+                        if a['fault_type'] == 'lean' and _phase == 'standing':
+                            continue
+                        kept.append(a)
+                    self._active_alerts = kept
+                    self._latest_alerts = [a['text'] for a in self._active_alerts]
+                    for msg in new_events:
+                        evt = {"type": "alert", "frame_idx": self.frames_read, "timestamp_ms": timestamp_ms, "timestamp": timestamp_ms, "source": "local", "text": msg, "alert": msg, "angles": dict(result.angles) if result.angles else {}, "rep_index": getattr(result.rep, 'rep_index', None) if getattr(result, 'rep', None) else current_rep_for_gate, "rep": getattr(result.rep, 'rep_index', None) if getattr(result, 'rep', None) else current_rep_for_gate, "phase": _phase, "torso_lean_deg": tl, "knee_angle": knee_val}
+                        self.logger.log_event("alert", frame_idx=self.frames_read, timestamp_ms=timestamp_ms, alert=msg, angles=dict(result.angles) if result.angles else {}, rep_index=evt["rep_index"], phase=_phase, torso_lean_deg=tl)
+                        self._alert_events.append(evt)
+                        if self._alert_file is not None:
+                            try:
+                                with self._alert_file.open("a", encoding="utf-8") as fh:
+                                    fh.write(json.dumps(evt, sort_keys=True) + "\n")
+                            except Exception:
+                                pass
+                except Exception:
+                    pass
                 if result.rep is not None:
                     self.logger.log_rep(
                         result.rep.rep_index,
@@ -120,19 +287,34 @@ class SessionRunner:
                 if result.cue_request is not None:
                     self.pipeline.submit(result.cue_request)
                 self._consume_events(self.pipeline.drain())
-                self._publish_hud_state(landmarks, result)
+                hud_state = self._publish_hud_state(landmarks, result)
 
                 elapsed = max(time.perf_counter() - wall_started, 1e-9)
                 self._fps = self.frames_read / elapsed
-                rendered = self.hud.render(
-                    frame,
-                    rep_count=self.session.rep_count,
-                    ttft_ms=self.latest_metrics.ttft_ms,
-                    latency_ms=self.latest_metrics.generation_ms,
-                    tokens_per_sec=self.latest_metrics.tokens_per_sec,
-                    cue=self.latest_cue,
-                    fps=self._fps,
-                )
+                try:
+                    if hud_state is not None:
+                        rendered = self.hud.render(frame, hud_state, demo=self.demo)
+                    else:
+                        rendered = self.hud.render(
+                            frame,
+                            rep_count=self.session.rep_count,
+                            ttft_ms=self.latest_metrics.ttft_ms,
+                            latency_ms=self.latest_metrics.generation_ms,
+                            tokens_per_sec=self.latest_metrics.tokens_per_sec,
+                            cue=self.latest_cue,
+                            fps=self._fps,
+                            demo=self.demo,
+                        )
+                except Exception:
+                    rendered = frame
+                if self.record_take is not None:
+                    try:
+                        self._ensure_writer(rendered)
+                        if self._video_writer is not None:
+                            out = self._maybe_resize_1080p(rendered)
+                            self._video_writer.write(out)
+                    except Exception:
+                        pass
                 if self.display is not None and self.display(rendered) is False:
                     self.stop_reason = "display_closed"
                     break
@@ -153,6 +335,12 @@ class SessionRunner:
                 status = "error"
                 error = "empty_video_source"
                 self.stop_reason = "no_frames"
+            try:
+                if getattr(self, '_video_writer', None) is not None:
+                    self._video_writer.release()
+                    self._video_writer = None
+            except Exception:
+                pass
             # A finite deadline protects video cleanup from a blocked LLM/TTS.
             self._consume_events(self.pipeline.finish(timeout=1.0))
             try:
@@ -180,10 +368,15 @@ class SessionRunner:
                 assert isinstance(event.result, CueResult)
                 result = event.result
                 self.latest_metrics = result
+                # Graceful degradation telemetry: backoff separate from model latency,
+                # 429 body snippet (redacted) and headers logged, capped Retry-After.
+                backoff_ms = getattr(result, "backoff_ms", 0.0)
+                retry_after_s = getattr(result, "retry_after_s", None)
+                body_snippet = getattr(result, "error_body_snippet", "")
+                err_headers = getattr(result, "error_headers", {})
+                status_code = getattr(result, "status_code", None)
                 self.logger.log_llm_call(
                     result.rep_index,
-                    # The immutable prompt is correlated by its rep request;
-                    # no user text or key is reconstructed at completion time.
                     prompt_chars=0,
                     ttft_ms=result.ttft_ms,
                     total_ms=result.generation_ms,
@@ -194,6 +387,11 @@ class SessionRunner:
                     cancelled=result.cancelled,
                     frame_number=result.frame_number,
                     frame_to_ttft_ms=result.frame_to_ttft_ms,
+                    backoff_ms=round(float(backoff_ms), 2),
+                    retry_after_s=retry_after_s,
+                    error_body_snippet=body_snippet[:200] if isinstance(body_snippet, str) else "",
+                    error_headers=dict(err_headers) if isinstance(err_headers, dict) else {},
+                    status_code=status_code,
                     status=(
                         "cancelled" if result.cancelled
                         else "error" if result.error else "generated"
@@ -218,7 +416,7 @@ class SessionRunner:
                     ),
                 )
 
-    def _publish_hud_state(self, landmarks: Any | None, result: Any) -> None:
+    def _publish_hud_state(self, landmarks: Any | None, result: Any) -> Any | None:
         """Build HudState for this frame and publish to thread-safe holder + JSONL."""
         try:
             t = time.perf_counter() - self._wall_started
@@ -269,7 +467,18 @@ class SessionRunner:
             rep_state = RepState(count=self.session.rep_count, phase=phase, last=last_rep)
             cue_state = CueState(text=self.latest_cue, state="final" if self.latest_cue else "idle", age_ms=0.0)
             mode = "mock" if self.settings.is_mock_llm else "live"
-            latency = LatencyState(mode=mode, ttft_ms=float(self.latest_metrics.ttft_ms or 0), total_ms=float(self.latest_metrics.generation_ms or 0), tok_s=float(self.latest_metrics.tokens_per_sec or 0), median_ttft_ms=float(self.latest_metrics.ttft_ms or 0), p95_total_ms=float(self.latest_metrics.generation_ms or 0), n_calls=1 if self.latest_metrics.cue else 0)
+            n_calls_val = 1 if (self.latest_metrics.cue or self.latest_metrics.error) else 0
+            latency = LatencyState(mode=mode, ttft_ms=float(self.latest_metrics.ttft_ms or 0), total_ms=float(self.latest_metrics.generation_ms or 0), tok_s=float(self.latest_metrics.tokens_per_sec or 0), median_ttft_ms=float(self.latest_metrics.ttft_ms or 0), p95_total_ms=float(self.latest_metrics.generation_ms or 0), n_calls=n_calls_val)
+            # degraded flag: last LLM call failed (error present) -> HUD shows pill
+            try:
+                is_degraded = bool(self.latest_metrics.error)
+                object.__setattr__(latency, "degraded", is_degraded)
+                # also expose failures count for backwards compat
+                object.__setattr__(latency, "failures", 1 if is_degraded else 0)
+                if is_degraded:
+                    object.__setattr__(latency, "error", self.latest_metrics.error)
+            except Exception:
+                pass
             session_info = SessionInfo(id=self.logger.session_id, exercise="squat", source="camera")
             try:
                 src = self.settings.source
@@ -282,6 +491,11 @@ class SessionRunner:
             except Exception:
                 pass
             state = HudState(t=round(t,3), frame_idx=self.frames_read, fps=float(fps), session=session_info, landmarks=lm_list, joints=joints, rep=rep_state, cue=cue_state, latency=latency)
+            try:
+                alerts = list(getattr(self, '_latest_alerts', []) or [])
+                object.__setattr__(state, 'alerts', alerts)
+            except Exception:
+                pass
             if self.latest_state is not None:
                 try:
                     self.latest_state.set(state)
@@ -289,14 +503,64 @@ class SessionRunner:
                     pass
             if self.record_state_path is not None:
                 try:
-                    line = json.dumps(asdict(state), sort_keys=True)
+                    d = asdict(state)
+                    try:
+                        d['alerts'] = list(getattr(state, 'alerts', []))
+                    except Exception:
+                        d['alerts'] = []
+                    line = json.dumps(d, sort_keys=True)
                     with self.record_state_path.open("a", encoding="utf-8") as fh:
                         fh.write(line + "\n")
                 except Exception:
                     pass
             self._hud_state_count += 1
+            return state
         except Exception:
-            pass
+            return None
+
+    def _ensure_writer(self, frame: Any) -> None:
+        if self._video_writer is not None or self._take_video_path is None:
+            return
+        try:
+            import cv2
+            h, w = frame.shape[:2]
+            out_w, out_h = w, h
+            try:
+                if w >= 1280 and h >= 720:
+                    if h < 1080:
+                        scale = 1080 / h
+                        out_w = int(w * scale)
+                        out_h = 1080
+                        out_w = (out_w // 2) * 2
+                        out_h = (out_h // 2) * 2
+            except Exception:
+                pass
+            self._take_video_path.parent.mkdir(parents=True, exist_ok=True)
+            fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+            fps = float(getattr(self.capture, 'fps', 30) or 30)
+            self._video_writer = cv2.VideoWriter(str(self._take_video_path), fourcc, fps, (out_w, out_h))
+            self._take_video_size = (out_w, out_h)
+            if not self._video_writer.isOpened():
+                try:
+                    self._video_writer.release()
+                except Exception:
+                    pass
+                self._video_writer = None
+        except Exception:
+            self._video_writer = None
+
+    def _maybe_resize_1080p(self, frame: Any) -> Any:
+        try:
+            target = getattr(self, '_take_video_size', None)
+            if target is None:
+                return frame
+            h, w = frame.shape[:2]
+            if (w, h) == target:
+                return frame
+            import cv2
+            return cv2.resize(frame, target, interpolation=cv2.INTER_LINEAR)
+        except Exception:
+            return frame
 
     @staticmethod
     def _cleanup_error(existing: str, exc: Exception) -> str:
@@ -305,7 +569,7 @@ class SessionRunner:
 
     def summary(self) -> dict:
         """Return JSON-serializable, secret-free session facts."""
-        return {
+        base = {
             "session_id": self.logger.session_id,
             "log_path": str(self.logger.path),
             "frames_read": self.frames_read,
@@ -316,3 +580,18 @@ class SessionRunner:
             "speech_count": sum(1 for item in self.speech_results if not item.error and not item.cancelled),
             "speech_errors": sum(1 for item in self.speech_results if item.error),
         }
+        try:
+            base["alert_count"] = len(getattr(self, '_alert_events', []))
+            if getattr(self, '_alert_file', None) is not None:
+                base["alerts_path"] = str(self._alert_file)
+            base["degraded"] = bool(self.latest_metrics.error)
+            if getattr(self, '_take_video_path', None) is not None:
+                base["take"] = str(getattr(self, 'record_take', ''))
+                base["take_video"] = str(self._take_video_path)
+                if getattr(self, '_take_states_path', None) is not None:
+                    base["take_states"] = str(self._take_states_path)
+            base["demo"] = bool(getattr(self, 'demo', False))
+            base["mode"] = "live" if not self.settings.is_mock_llm else "mock"
+        except Exception:
+            pass
+        return base
