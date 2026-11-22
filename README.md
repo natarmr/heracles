@@ -209,6 +209,8 @@ A redaction pass removes keys and value patterns that look like secrets before a
 - **Form coach, not medical advice.** RepCoach counts reps and nudges form; it does not diagnose, treat, or prevent injury. See a qualified professional for pain or medical concerns.
 - **Live LLM latency is not demo-ready.** The real Kimi endpoint measured 4–9 s TTFT with heavy rate limiting on the trial model. Mock is the honest demo path until prompt/model work improves. Numbers are in `site/data/latency.json` — not hidden.
 - **Real-person accuracy is still open.** Counting is exercised on synthetic angles; real clip accuracy, webcam robustness and audible TTS need a person in frame and ears in the room.
+- **Thresholds single-clip tuned.** Lean 38°/4-frame/bottom-gated/18-hold and depth 45° were tuned on one side-view clip (`videos/video1.mp4` 681f, 3 vs 4 labeled); not validated across lifters or camera angles.
+- **AI coach intermittently available.** Kimi `moonshotai-kimi-k3.1-pro-trial` was available only 2/16 + probe 1/1 on 2026-11-22 (13×429 + timeouts, `x-should-retry:false`, no `Retry-After`); local `FORWARD LEAN`/`SHALLOW` alerts are the reliable real-time layer (0-frame, 38° test).
 - **One exercise.** Squats only for now; the rep definition is pluggable but other exercises are stretch.
 
 ## Credits
