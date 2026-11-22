@@ -474,10 +474,10 @@ hr.soft{border:none; border-top:1px solid var(--border); margin:18px 0}
             <tbody id="mockBody">
               <tr><td>TTFT</td><td class="mono-num pending">pending</td><td class="mono-num pending">pending</td><td class="mono-num pending">pending</td></tr>
               <tr><td>Total</td><td class="mono-num pending">pending</td><td class="mono-num pending">pending</td><td class="mono-num pending">pending</td></tr>
-              <tr><td>tok/s</td><td class="mono-num pending">pending</td><td class="mono-num pending">pending</td><td class="mono-num pending">pending</td></tr>
             </tbody>
           </table>
           <p class="note" id="mockNote"></p>
+          <p class="note" style="font-size:11px; color:var(--muted-2)">~11–13 tokens per cue, so tok/s is dominated by TTFT and isn't meaningful — we report TTFT and total latency.</p>
         </div>
 
         <div class="stat-card" id="liveCard">
@@ -490,7 +490,6 @@ hr.soft{border:none; border-top:1px solid var(--border); margin:18px 0}
             <tbody id="liveBody">
               <tr><td>TTFT</td><td class="mono-num pending">pending</td><td class="pending">pending</td></tr>
               <tr><td>Total</td><td class="mono-num pending">pending</td><td class="pending">pending</td></tr>
-              <tr><td>tok/s</td><td class="mono-num pending">pending</td><td class="pending">pending</td></tr>
             </tbody>
           </table>
           <p class="note" id="liveNote"></p>
@@ -728,8 +727,7 @@ document.querySelectorAll('.copy-btn').forEach(b=>{
       mockBadge.className='badge badge-ok';
       mockBody.innerHTML = ''
         + '<tr><td>TTFT</td><td class="mono-num">'+fmt(mock.ttft_ms.median,'ms')+'</td><td class="mono-num">'+fmt(mock.ttft_ms.worst,'ms')+'</td><td class="mono-num">'+fmt(mock.ttft_ms.p95,'ms')+'</td></tr>'
-        + '<tr><td>Total</td><td class="mono-num">'+fmt(mock.total_ms.median,'ms')+'</td><td class="mono-num">'+fmt(mock.total_ms.worst,'ms')+'</td><td class="mono-num">'+fmt(mock.total_ms.p95,'ms')+'</td></tr>'
-        + '<tr><td>tok/s</td><td class="mono-num">'+fmt(mock.toks_per_sec.median,'tok')+'</td><td class="mono-num">'+fmt(mock.toks_per_sec.worst,'tok')+'</td><td class="mono-num">'+fmt(mock.toks_per_sec.p95,'tok')+'</td></tr>';
+        + '<tr><td>Total</td><td class="mono-num">'+fmt(mock.total_ms.median,'ms')+'</td><td class="mono-num">'+fmt(mock.total_ms.worst,'ms')+'</td><td class="mono-num">'+fmt(mock.total_ms.p95,'ms')+'</td></tr>';
       // mini bars: median vs worst (worst is dashed)
       const bars = (()=>{
         const maxV = Math.max(mock.ttft_ms.median, mock.ttft_ms.worst, mock.total_ms.median, mock.total_ms.worst) || 1;
@@ -741,7 +739,7 @@ document.querySelectorAll('.copy-btn').forEach(b=>{
           +'<i class="worst" style="height:'+h(mock.total_ms.worst)+'px" title="Total worst '+fmt(mock.total_ms.worst,'ms')+'"></i>'
           +'</div><div class="lat-bars-label"><span>TTFT med / worst</span><span>Total med / worst</span></div>';
       })();
-      mockNote.innerHTML = bars + '<strong>'+mock.label+'</strong> — '+mock.machine+'. Tokens '+mock.tokens_per_cue.min+'–'+mock.tokens_per_cue.max+' per cue (ceil(chars/4) estimate). Worst tok/s = min (lowest rate).';
+      mockNote.innerHTML = bars + '<strong>'+mock.label+'</strong> — '+mock.machine+'. Tokens '+mock.tokens_per_cue.min+'–'+mock.tokens_per_cue.max+' per cue (ceil(chars/4) estimate, ~13 tokens per cue so tok/s is dominated by TTFT).';
     } else {
       mockBadge.textContent='pending';
       setPending(mockBody);
@@ -755,14 +753,12 @@ document.querySelectorAll('.copy-btn').forEach(b=>{
     if(live && live.successes && live.successes.length){
       const ttfts=live.successes.map(s=>s.ttft_ms).sort((a,b)=>a-b);
       const totals=live.successes.map(s=>s.total_ms).sort((a,b)=>a-b);
-      const toks=live.successes.map(s=>s.toks_per_sec).sort((a,b)=>a-b);
       liveBadge.textContent = live.n_success+'/'+live.n_attempts+' ok · '+live.model;
       liveBadge.className='badge badge-warn';
-      // show per-sample and summary
+      // show per-sample and summary (tok/s not meaningful for ~13 tokens)
       liveBody.innerHTML = ''
         + '<tr><td>TTFT</td><td class="mono-num">'+ttfts.map(v=>fmt(v,'ms')).join(' · ')+'</td><td>'+live.n_failure+' failed (429/timeout)</td></tr>'
-        + '<tr><td>Total</td><td class="mono-num">'+totals.map(v=>fmt(v,'ms')).join(' · ')+'</td><td>timeout '+live.timeout_s+' s · '+live.endpoint+'</td></tr>'
-        + '<tr><td>tok/s</td><td class="mono-num">'+toks.map(v=>fmt(v,'tok')).join(' · ')+'</td><td>'+live.status+'</td></tr>';
+        + '<tr><td>Total</td><td class="mono-num">'+totals.map(v=>fmt(v,'ms')).join(' · ')+'</td><td>timeout '+live.timeout_s+' s · '+live.endpoint+'</td></tr>';
       liveNote.textContent = live.label+' · '+live.date+' · '+live.machine+'. Samples are from logs; not a statistical median across large n. Heavy rate limiting — see failure_breakdown in JSON.';
     } else if(live && live.status && live.status.includes('pending')){
       liveBadge.textContent='pending'; setPending(liveBody);
@@ -773,8 +769,7 @@ document.querySelectorAll('.copy-btn').forEach(b=>{
       if(!live || !live.successes || !live.successes.length){
         // keep pending message
         liveBody.innerHTML = '<tr><td>TTFT</td><td class="mono-num pending">pending</td><td class="pending">'+(live? live.status : 'no data')+'</td></tr>'
-          + '<tr><td>Total</td><td class="mono-num pending">pending</td><td class="pending">—</td></tr>'
-          + '<tr><td>tok/s</td><td class="mono-num pending">pending</td><td class="pending">for tok/s worst = min</td></tr>';
+          + '<tr><td>Total</td><td class="mono-num pending">pending</td><td class="pending">—</td></tr>';
         liveNote.textContent = live ? live.status : 'No live data in latency.json — pending.';
       }
     }
@@ -796,7 +791,7 @@ document.querySelectorAll('.copy-btn').forEach(b=>{
       const el=document.getElementById(id);
       if(el){ el.textContent='pending'; el.className='badge'; }
     });
-    [['mockBody',3],['liveBody',3],['poseBody',2]].forEach(([id])=>{
+    [['mockBody',2],['liveBody',2],['poseBody',2]].forEach(([id])=>{
       const tb=document.getElementById(id);
       if(tb) setPending(tb);
     });

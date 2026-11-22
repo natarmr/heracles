@@ -22,7 +22,7 @@ Latency budget as product requirement — TTFT before next rep, streaming, super
 
 ## Verify before posting
 
-- [ ] Numbers trace to `site/data/latency.json` + `logs/*.jsonl` + `docs/DEVLOG.md` with dates; median vs worst explained (worst tok/s = min).
+- [ ] Numbers trace to `site/data/latency.json` + `logs/*.jsonl` + `docs/DEVLOG.md` with dates, n and date; median vs worst explained. *tok/s is not meaningful for ~13-token cues (dominated by TTFT) — report TTFT and total.*
 - [ ] SIMULATED label kept on any demo mention; right side has no latency number.
 - [ ] State pose on frame thread, LLM/speech on two bounded single-slot daemons, supersession; shutdown deadline-bounded.
 - [ ] Keep tokens estimated, live not demo-ready, counting synthetic-only.
@@ -31,7 +31,7 @@ Latency budget as product requirement — TTFT before next rep, streaming, super
 
 **Title r/MachineLearning:** RepCoach: TTFT as product budget — cue must land before next squat rep (~2 s). Mock 30.5 ms vs live Kimi 4.4/8.9 s (2/16) — streaming, supersession, redacted JSONL
 
-**Title r/LocalLLaMA:** Local pose, remote LLM — why the squat cue has a TTFT budget, and why mock 30ms vs live 4-9s matters more than tok/s
+**Title r/LocalLLaMA:** Local pose, remote LLM - why the squat cue has a TTFT budget, and why mock 30ms vs live 4-9s matters
 
 **Body (markdown):**
 
@@ -47,8 +47,8 @@ Built RepCoach — webcam → local MediaPipe pose (Tasks API, Lite) → RepCoun
 
 From `site/data/latency.json` (rendered at `site/index.html` live, or "pending" if absent) and `logs/*.jsonl`:
 
-- **Mock LLM** (offline, no key/network, 2026-11-21T21:02Z, n=10, Windows/Python 3.12, `tokens ≈ ceil(chars/4)` 9-11 per cue): TTFT median **30.5 ms** / worst 58.2 / p95 53.66; total 88.62 / 140.23; tok/s median 111.71 / worst 64.18 (for rates worst = min, not max — early report labelled max as worst and was fixed, see DEVLOG).
-- **Live Kimi via Cerebras** (`moonshotai-kimi-k3.1-pro-trial` @ `https://api.cerebras.ai/v1`, streaming, 2026-11-22T15:57+05:30, 16 attempts): **2 successes** — TTFT **4371.88 ms** (12 tokens, 2.74 tok/s, total 4374.72 ms) and **8875.94 ms** (9 tokens, 1.01 tok/s, total 8884.46 ms); **14 failures** (13×429 RateLimit, 1×APITimeout). That's **30-60× mock** and blows the per-rep budget. Trial rate limits heavily; `timeout=5.0` did not cap the 8.8 s TTFT. Not demo-ready — mock is the honest demo path.
+- **Mock LLM** (offline, no key/network, 2026-11-21T21:02Z, n=10, Windows/Python 3.12, `tokens ≈ ceil(chars/4)` ~11–13 per cue): TTFT median **30.5 ms** / worst 58.2 / p95 53.66; total 88.62 / 140.23 (n=10, 2026-11-21). *tok/s is not meaningful for ~13 tokens — dominated by TTFT.*
+- **Live Kimi via Cerebras** (`moonshotai-kimi-k3.1-pro-trial` @ `https://api.cerebras.ai/v1`, streaming, 2026-11-22T15:57+05:30, n=2 of 16): **2 successes** — TTFT **4371.88 ms** (total 4374.72 ms, n=2, 2026-11-22) and **8875.94 ms** (total 8884.46 ms); **14 failures** (13×429 RateLimit, 1×APITimeout). That's **30–60× mock** and blows the per-rep budget. Trial rate limits heavily; `timeout=5.0` did not cap the 8.8 s TTFT. Probe `kimi_probe` single cue **TTFT 4426 ms / total 4470 ms (n=1, 2026-11-22T23:10Z)** — same regime. Not demo-ready — mock is the honest demo path. *tok/s not meaningful for ~13 tokens.*
 - **Pose** (MediaPipe 1.2.3 Tasks, `pose_landmarker_lite.task` 5.7 MB, 5 synthetic 640×480 frames, CPU): 30.8 FPS / 32.42 ms, 0 detections — expected, no person in gradient frames, not a real-person rate. `site/data/latency.json` carries this too.
 - **Log schema:** one `rep` line + one **terminal** `llm_call` line (`generated`/`error`/`cancelled`) per accepted cue, plus `session_start`/`session_end`/`speech`. Redaction before every write. Regression test guards `_SECRET_KEY_PATTERN` — a bare `token` alternative once matched our own `tokens`/`tokens_per_sec` keys and wrote `[REDACTED]` into metrics; now narrowed with specific alternatives and test in `tests/test_metrics.py` (DEVLOG 2026-11-21T21:00Z).
 

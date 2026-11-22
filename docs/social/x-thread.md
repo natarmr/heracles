@@ -41,8 +41,8 @@ No number on the right — 2500 is injected delay, not a provider measurement.
 
 From `site/data/latency.json` + `logs/*.jsonl` + `logs/kimi_probe.jsonl` + `videos/video1.mp4` (2026-11-21/22, Windows/Python 3.12):
 
-• Mock (offline, n=10): TTFT median 30.5 ms / worst 58.2 ms, total 88.6 ms, 111.7 tok/s (tokens ceil(chars/4) estimates)
-• Live Kimi `moonshotai-kimi-k3.1-pro-trial` via Cerebras (16 attempts): only 2 succeeded — TTFT 4371.9 ms & 8875.9 ms (13×429 + 1×timeout); probe `kimi_probe` (same contract) one more success 4426 ms / 4470 ms / 2.5 tok/s — still 30–60× mock. Not demo-ready. Mock is the honest demo path.
+• Mock (offline, n=10, 2026-11-21): TTFT median 30.5 ms / worst 58.2 ms, total 88.6 ms (n=10) — tokens ~11–13 per cue, so tok/s is dominated by TTFT and isn't meaningful.
+• Live Kimi `moonshotai-kimi-k3.1-pro-trial` via Cerebras (16 attempts, n=2, 2026-11-22): TTFT 4371.9 ms & 8875.9 ms (13×429 + 1×timeout); probe TTFT 4426 ms / total 4470 ms (n=1, 2026-11-22T23:10Z) — still 30–60× mock. Not demo-ready. Mock is the honest demo path.
 • Real clip `videos/video1.mp4` (681f, 22.7 s, 1280×720): 678/681 pose 99.5%, 3 counted vs 4 labeled (last incomplete at frame 681), 0 false alerts after phase-gated 38°/4-frame/18-hold fix (was 313); true positives synthetic only (55° lean fires once) [CHECK].
 
 Pose (synthetic 5 frames): 30.8 FPS / 32.4 ms — no person, so 0 detections; not a real-person rate (see video1 for real pose rate).

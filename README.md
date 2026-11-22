@@ -98,13 +98,15 @@ Everything comes from environment variables via `.env` (`repcoach.config`). Neve
 
 ## Latency — honest numbers
 
-From `site/data/latency.json` (the project page renders this JSON live; “pending” if absent). Token counts are `ceil(chars/4)` estimates.
+From `site/data/latency.json` (the project page renders this JSON live; “pending” if absent). Token counts are `ceil(chars/4)` estimates (~11–13 tokens per cue, so tok/s is dominated by TTFT and isn't meaningful at this length).
 
 | Path | What was measured | Result |
 |---|---|---|
-| **Mock LLM** (2026-11-21, n=10, offline) | TTFT / total / tok/s | median **30.5 ms / 88.6 ms / 111.7 tok/s**, worst **58.2 ms / 140.2 ms / 64.2 tok/s** |
-| **Live Kimi via Cerebras** (2026-11-22, `moonshotai-kimi-k3.1-pro-trial`, 16 attempts) | TTFT / total / tok/s | **2 successes:** TTFT 4.37 s & 8.88 s, total 4.37 s & 8.88 s, 2.7 & 1.0 tok/s · **14 failures** (13× 429, 1× timeout) — not demo-ready |
-| **Live Kimi probe** (2026-11-22T23:10Z, same model, `max_tokens 128` `reasoning low`, **n=1**) | TTFT / total / tok/s | **1 success (n=1):** TTFT 4.43 s / 4.47 s / 2.5 tok/s (11 tok est) — still 30–60× mock, heavy 429s before |
+| **Mock LLM** (2026-11-21, n=10, offline) | TTFT / total (n=10, 2026-11-21) | median **TTFT 30.5 ms / total 88.6 ms**, worst **TTFT 58.2 ms / total 140.2 ms** |
+| **Live Kimi via Cerebras** (2026-11-22, `moonshotai-kimi-k3.1-pro-trial`, 16 attempts, n=2) | TTFT / total (n=2 successes of 16, 2026-11-22) | **2 successes:** TTFT **4.37 s & 8.88 s**, total **4.37 s & 8.88 s** · **14 failures** (13× 429, 1× timeout) — not demo-ready |
+| **Live Kimi probe** (2026-11-22T23:10Z, same model, `max_tokens 128` `reasoning low`, **n=1**) | TTFT / total (n=1, 2026-11-22T23:10Z) | **1 success (n=1):** TTFT **4.43 s / total 4.47 s** (11 tok est) — still 30–60× mock, heavy 429s before |
+
+*tok/s is not meaningful for ~13-token cues (dominated by TTFT); we report TTFT and total latency instead.*
 
 The full provenance (dates, machines, failure counts) is in `site/data/latency.json` and `docs/DEVLOG.md`. Do not present mock numbers as live performance.
 

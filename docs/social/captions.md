@@ -18,9 +18,9 @@ RepCoach: webcam → local pose → ≤10-word cue. Mock 30.5 ms median (n=10, l
 
 Same 4-rep squat, split-screen, fair replay.
 
-Left: RepCoach mock pipeline median 30.5 ms TTFT (10 runs, worst 58.2 ms, 111 tok/s, tokens ceil(chars/4)) — cue lands during next descent. Right: SIMULATED +2500ms delay (not a real provider) — same cue 2.5 s later, lands after next rep. Timeline: green dot before next white tick vs orange after.
+Left: RepCoach mock pipeline median 30.5 ms TTFT (10 runs, worst 58.2 ms, n=10, 2026-11-21) — cue lands during next descent. *~13 tokens per cue, so tok/s is dominated by TTFT.* Right: SIMULATED +2500ms delay (not a real provider) — same cue 2.5 s later, lands after next rep. Timeline: green dot before next white tick vs orange after.
 
-Live Kimi `moonshotai-kimi-k3.1-pro-trial` via Cerebras measured 4.37 s / 8.88 s TTFT (only 2 of 16 succeeded, 13×429 + 1×timeout, 2026-11-22) + probe 4426 ms / 4470 ms / 2.5 tok/s — still 30–60× mock, not demo-ready, so mock is the honest demo path. Real clip video1 681f 3 vs 4 (last incomplete) 0 false alerts after 38°/4-frame fix; true positives synthetic only [CHECK]. Form reminder, not medical.
+Live Kimi `moonshotai-kimi-k3.1-pro-trial` via Cerebras measured TTFT 4.37 s & 8.88 s (n=2 of 16, 2026-11-22, 13×429 + 1×timeout) + probe TTFT 4.43 s / total 4.47 s (n=1, 2026-11-22T23:10Z) — still 30–60× mock, not demo-ready, so mock is the honest demo path. *tok/s not meaningful for ~13 tokens.* Real clip video1 681f 3 vs 4 (last incomplete) 0 false alerts after 38°/4-frame fix; true positives synthetic only [CHECK]. Form reminder, not medical.
 
 Build: `scripts/make_demo.py --delay-ms 2500`. Numbers from `site/data/latency.json` + `logs/*.jsonl`.
 

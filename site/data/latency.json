@@ -1,7 +1,7 @@
 {
   "generated_at": "2026-11-23T00:20:00+05:30",
   "source": "logs/*.jsonl — smoke_llm_latency.py + smoke_session.py + kimi_probe",
-  "notes": "Token counts are ceil(chars/4) estimates, not tokenizer output. For tok/s, worst = min (lowest rate). Probe is one extra live call with same cue contract; not a burst.",
+  "notes": "Token counts are ceil(chars/4) estimates (~11-13 tokens per cue, so tok/s is dominated by TTFT and isn't meaningful at this length; we report TTFT and total latency instead). Probe is one extra live call with same cue contract; not a burst.",
   "mock": {
     "label": "Mock LLM (offline, no network)",
     "n": 10,
@@ -10,7 +10,6 @@
     "model": "mock",
     "ttft_ms": { "median": 30.5, "worst": 58.2, "p95": 53.66 },
     "total_ms": { "median": 88.62, "worst": 140.23, "p95": 138.38 },
-    "toks_per_sec": { "median": 111.71, "worst": 64.18, "p95": 119.91 },
     "tokens_per_cue": { "min": 9, "max": 11 },
     "status": "measured"
   },
@@ -26,16 +25,15 @@
     "n_failure": 14,
     "failure_breakdown": { "429 RateLimitError": 13, "APITimeoutError": 1 },
     "successes": [
-      { "ttft_ms": 4371.88, "total_ms": 4374.72, "tokens": 12, "toks_per_sec": 2.74 },
-      { "ttft_ms": 8875.94, "total_ms": 8884.46, "tokens": 9, "toks_per_sec": 1.01 }
+      { "ttft_ms": 4371.88, "total_ms": 4374.72, "tokens": 12 },
+      { "ttft_ms": 8875.94, "total_ms": 8884.46, "tokens": 9 }
     ],
     "probe": {
       "date": "2026-11-22T23:10:00+05:30",
       "ttft_ms": 4426,
       "total_ms": 4470,
       "tokens": 11,
-      "toks_per_sec": 2.5,
-      "note": "kimi_probe single streaming cue (same FeaturePack contract, max_tokens 128, reasoning low) — 1 success after earlier 429s; heavy rate limiting that night"
+      "note": "kimi_probe single streaming cue (same FeaturePack contract, max_tokens 128, reasoning low) — 1 success (n=1) after earlier 429s; heavy rate limiting that night"
     },
     "status": "measured — not demo-ready (TTFT 30-60x mock; heavy rate limiting; probe 4426ms consistent)"
   },
