@@ -27,15 +27,18 @@ from repcoach.speak import create_speaker
 def build_parser() -> argparse.ArgumentParser:
     """Parse session flags, preserving the milestone-0 CLI names."""
     parser = argparse.ArgumentParser(description="RepCoach real-time form coach")
-    parser.add_argument("--source", help="video file path or camera index (overrides .env)")
+    parser.add_argument("--source", help="video file path, 'camera' for webcam, or camera index (overrides .env)")
     parser.add_argument("--mock", action="store_true", help="force offline mock LLM")
+    parser.add_argument("--llm", choices=("mock", "live"), default=None, help="LLM mode (overrides .env)")
     parser.add_argument("--no-hud", action="store_true", help="disable rendered HUD overlay")
+    parser.add_argument("--no-ui", action="store_true", help="alias for --no-hud (disable HUD)")
     parser.add_argument("--frames", type=int, default=None, help="stop after N frames")
     parser.add_argument("--synthetic", action="store_true", help="geometric pose fixture, not MediaPipe")
     parser.add_argument("--display", action="store_true", help="show local OpenCV window")
     parser.add_argument("--speaker", choices=("null", "pyttsx3"), default=None)
     parser.add_argument("--realtime", action="store_true", help="pace video-file processing at nominal FPS")
     parser.add_argument("--log-dir", default=None, help="write this session's JSONL here")
+    parser.add_argument("--record-state", default=None, help="write HudState JSONL per frame to this path")
     return parser
 
 
@@ -51,9 +54,17 @@ def run(args=None, *, display_callback=None) -> int:
     # bypassing it using object.__setattr__.
     if parsed.mock:
         settings = replace(settings, llm_mode="mock")
-    if parsed.source:
-        settings = replace(settings, source=parsed.source)
-    if parsed.no_hud:
+    if parsed.llm:
+        settings = replace(settings, llm_mode=parsed.llm)
+    source_val = parsed.source
+    if source_val == "camera":
+        source_val = ""
+    if source_val is not None:
+        if source_val != "":
+            settings = replace(settings, source=source_val)
+        else:
+            settings = replace(settings, source="")
+    if parsed.no_hud or parsed.no_ui:
         settings = replace(settings, hud=False)
     if parsed.speaker:
         settings = replace(settings, speaker=parsed.speaker)
@@ -102,6 +113,8 @@ def run(args=None, *, display_callback=None) -> int:
         if parsed.display and display is None:
             display = _cv2_display
 
+        from repcoach.mock_feed import latest_state as hud_latest
+        record_arg = parsed.record_state or getattr(parsed, 'record_state', None)
         runner = SessionRunner(
             settings, capture, pose, llm, speaker=None,
             session=session, pipeline=pipeline, logger=logger,
@@ -109,6 +122,8 @@ def run(args=None, *, display_callback=None) -> int:
             realtime=parsed.realtime or (not parsed.source and not parsed.synthetic),
             max_frames=parsed.frames,
             on_cue=on_cue,
+            record_state_path=record_arg,
+            latest_state=hud_latest,
         )
         # Ownership moved into the runner/pipeline; cleanup belongs there.
         capture = pose = pipeline = None
