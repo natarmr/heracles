@@ -12,22 +12,44 @@ from dataclasses import asdict, dataclass
 
 from .config import Settings
 
-LEAN_THRESHOLD_DEG = 30.0
+LEAN_THRESHOLD_DEG = 38.0
 DEPTH_THRESHOLD_DEG = 45.0
+# Alert event tuning: must be big enough that a good squat (video1 max lean ~37°) does NOT fire,
+# but a clear bad rep (55° lean) does. Baseline is ~0-2° when standing, so delta threshold 35° => baseline+35≈37°,
+# clamped to absolute 38°. Consecutive frames required to reject jitter.
+LEAN_DELTA_THRESHOLD_DEG = 35.0
+LEAN_ABSOLUTE_THRESHOLD_DEG = 38.0
+LEAN_CONSECUTIVE_FRAMES = 4
+ALERT_HOLD_FRAMES = 18  # 0.6s @30fps
+ALERT_COOLDOWN_REPS = 1
+
+
+def lean_threshold(baseline: float | None) -> float:
+    """Effective lean threshold given an upright baseline (or None)."""
+    if baseline is None:
+        return LEAN_ABSOLUTE_THRESHOLD_DEG
+    return max(baseline + LEAN_DELTA_THRESHOLD_DEG, LEAN_ABSOLUTE_THRESHOLD_DEG)
 
 
 def local_faults(
     angles: dict[str, float] | None,
     torso_lean_deg: float | None = None,
     rep_event=None,
+    baseline_lean: float | None = None,
 ) -> list[str]:
-    """Return immediate local fault strings (no LLM)."""
+    """Return immediate local fault strings (no LLM).
+
+    When baseline_lean is provided, lean is compared to baseline+delta (realistic
+    squat delta ~35°) clamped to absolute 38°, so good reps (max ~37° on video1)
+    do not fire. Without baseline, absolute threshold is used.
+    """
     faults: list[str] = []
-    if torso_lean_deg is not None and torso_lean_deg > LEAN_THRESHOLD_DEG:
+    th = lean_threshold(baseline_lean)
+    if torso_lean_deg is not None and torso_lean_deg > th:
         faults.append(f"forward lean {torso_lean_deg:.0f}°")
     elif angles is not None and angles.get("torso_lean_deg") is not None:
         tl = float(angles["torso_lean_deg"])
-        if tl > LEAN_THRESHOLD_DEG:
+        if tl > th:
             faults.append(f"forward lean {tl:.0f}°")
     if rep_event is not None:
         try:
