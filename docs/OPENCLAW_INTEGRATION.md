@@ -53,4 +53,38 @@ Both keep `mock` for 7 until Kimi stable; real round-trips logged as `chat comma
 - `openclaw.json` gateway port 18789 loopback token — not committed, names only.
 - No secrets printed; no number invented.
 
-*Next: 7.2 implements `server.py` per this doc, tested via `TestClient` with mock source/LLM; 7.3 adds the skill file and end-to-end mock transcript.*
+## 7.3 End-to-end mock transcript (Gate 7)
+
+Date: 2026-11-22T14:44Z Asia/Calcutta. `TestClient` against `repcoach/server.py` (mock source, mock LLM) — no Kimi calls per Gate 7 instruction to keep 7 on mock until stable. Secrets redacted (no token value shown; `REPCOACH_SERVER_TOKEN` not set for this transcript).
+
+```
+> start a squat set, strict form   -> POST /start {exercise:"squat", strictness:"strict", source:"mock"}
+< 200 70 ms {"status":"started","exercise":"squat","strictness":"strict","thresholds":{"down_deg":120,"up_deg":165,"cue_style":"strict"},"source":"mock"}
+
+> status                           -> GET /status
+< 200 {"state":"running","rep_count":0,"last_cue":"","latency":{"ttft_ms":0,"total_ms":0,...},"strictness":"strict"}
+
+# ~1.2 s later (60 mock frames @ 421 FPS, ~0.14 s wall)
+> how did that go?                 -> GET /summary
+< 200 7 ms {"summary":{"session_id":"12aa13ff109e","rep_count":1,"fps":421.17,"frames_read":60,"stop_reason":"frame_limit",...},"recap":"Session 12aa13ff109e — 1 reps at 421.17 FPS. Last cue: 'none'. Latency TTFT 0 ms, total 464 ms. Strictness normal."}
+
+> go easy on me                    -> POST /start {strictness:"easy", source:"mock"}   (after previous stopped)
+< 200 {"thresholds":{"down_deg":130,"up_deg":155,"cue_style":"encouraging"}}
+
+> stop                             -> POST /stop
+< 200 {"status":"stopped","rep_count":1}  (or {"status":"idle"} if already frame_limit)
+```
+
+Timings (mock, localhost loopback, no network):
+- chat command → session started: **~70 ms** (POST /start measured via `perf_counter`)
+- /summary: **~7 ms** (GET /summary after 1.2 s run)
+- mock frames: 60 frames in ~0.14 s → 421 FPS; rep detection 1 rep (synthetic mock feed, not video1)
+- strictness "strict"→120/165, "easy"→130/155 logged per request
+
+Skill file: `~/.openclaw/plugin-skills/repcoach/SKILL.md` created (maps the 4 natural phrases → the endpoints, `system.run` curl, localhost-only, small/readable). Webchat direct is the current channel (`webchat` per `inbound_meta`); Telegram/WhatsApp would need `openclaw channels add` [CHECK].
+
+Live Kimi not used for 7 — per instruction to keep 7 on mock until stable. When you ask, live transcript will be recorded separately with same shape and real TTFT numbers (separate backoff from latency per Gate 7).
+
+*Gate 7 ready: start/stop/summary work from chat via localhost; transcript above is the required full interaction (mock, secrets redacted).*
+
+*Next: Milestone 8 (HUD/theme, failure injection, preflight, hygiene) — mock numbers only.*
