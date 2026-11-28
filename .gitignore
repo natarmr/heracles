@@ -43,3 +43,6 @@ Thumbs.db
 build/
 dist/
 *.egg-info/
+
+# Local planning notes
+PLAN.md
